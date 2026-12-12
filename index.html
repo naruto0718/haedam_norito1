@@ -345,6 +345,10 @@
       <!-- TAB 4 CONTROLS: 🎀 표정 & 옷 꾸미기 -->
       <div id="controls-dressup" class="hidden flex flex-col gap-2">
         <div class="glass-pill rounded-2xl p-2.5 flex flex-col gap-2 pointer-events-auto shadow-lg">
+          <!-- Character Switcher Strip in Dressup Tab -->
+          <div id="dressup-char-strip" class="flex items-center gap-1.5 overflow-x-auto nice-scroll pb-1">
+            <!-- Populated dynamically with unlocked characters -->
+          </div>
           <!-- Sub-category selector + Quick Random/Reset -->
           <div class="flex items-center justify-between gap-1.5">
             <div class="grid grid-cols-3 gap-1 flex-1 bg-slate-100/90 p-1 rounded-xl">
@@ -2480,6 +2484,27 @@
     }
 
     function renderDressupOptions() {
+      const charStrip = document.getElementById('dressup-char-strip');
+      if (charStrip) {
+        const curCharId = gameState.selected.malangi;
+        charStrip.innerHTML = CHARACTERS.map(c => {
+          const unlocked = isUnlocked(c.id, 'malangi') || isUnlocked(c.id, 'waxbu') || isUnlocked(c.id, 'keycap');
+          const active = c.id === curCharId;
+          return `
+            <button onclick="selectDressupCharacter('${c.id}')"
+              class="btn-cute shrink-0 px-2.5 py-1 rounded-full flex items-center gap-1 font-jua text-xs border-2 transition-all ${
+                active
+                  ? 'border-pink-400 bg-gradient-to-r from-pink-400 to-rose-400 text-white shadow-sm'
+                  : unlocked
+                    ? 'border-pink-100 bg-white text-slate-700 hover:bg-pink-50'
+                    : 'border-slate-200 bg-slate-100/80 text-slate-400'
+              }">
+              <span class="${unlocked ? '' : 'grayscale opacity-50'}">${unlocked ? c.emoji : '🔒'}</span>
+              <span>${unlocked ? c.name : '???'}</span>
+            </button>`;
+        }).join('');
+      }
+
       const grid = document.getElementById('dressup-options-grid');
       if (!grid) return;
       const cust = gameState.customizer || { expression: 'default', hat: 'none', outfit: 'none' };
@@ -2501,6 +2526,20 @@
             <span class="font-jua text-[11px] md:text-xs leading-tight truncate w-full text-center">${item.label}</span>
           </button>`;
       }).join('');
+    }
+
+    function selectDressupCharacter(charId) {
+      const unlocked = isUnlocked(charId, 'malangi') || isUnlocked(charId, 'waxbu') || isUnlocked(charId, 'keycap');
+      const char = CHARACTERS.find(c => c.id === charId);
+      if (!unlocked) {
+        SoundFX.playPoke();
+        showToast(`🔒 ${char ? char.name : '이 친구'}는 도감에서 먼저 해금해주세요!`, 'info');
+        return;
+      }
+      SoundFX.playBoing();
+      spawnFloatingFX(window.innerWidth / 2, window.innerHeight * 0.42, `${char.emoji}✨`);
+      applyMalangiChar(charId);
+      renderDressupOptions();
     }
 
     function selectDressupItem(category, id) {
@@ -2821,7 +2860,7 @@
       switchMainTab, setMaterialType, updateSoftness, setInteractionMode, triggerJiggle,
       setWaxFilling, toggleWaxCrispiness, triggerWaxStopAction, spawnFreshWaxbu,
       setSwitchType, toggleRhythmMode, toggleKeycapView,
-      switchDressupSubTab, selectDressupItem, randomizeDressup, resetDressup,
+      switchDressupSubTab, selectDressupCharacter, selectDressupItem, randomizeDressup, resetDressup,
       selectCollectible, craftCollectible, claimMission, rollGacha,
       toggleSound, manualSaveGame, openResetModal, closeResetModal, confirmResetData
     });
