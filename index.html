@@ -42,6 +42,9 @@
     body.theme-keycap {
       background: radial-gradient(circle at 50% 35%, #FFFDF7 0%, #F4EEFF 48%, #FFEBF2 100%);
     }
+    body.theme-dressup {
+      background: radial-gradient(circle at 50% 35%, #FFFDF9 0%, #FFF0F6 48%, #F3E8FF 100%);
+    }
 
     .font-jua {
       font-family: 'Jua', sans-serif;
@@ -181,20 +184,24 @@
         </div>
       </div>
 
-      <!-- Row 2: 3 Main Interactive Tabs -->
+      <!-- Row 2: 4 Main Interactive Tabs -->
       <div class="flex justify-center pointer-events-auto">
-        <div class="glass-pill rounded-2xl p-1 grid grid-cols-3 gap-1 w-full max-w-md">
+        <div class="glass-pill rounded-2xl p-1 grid grid-cols-4 gap-1 w-full max-w-lg">
           <button id="tab-btn-malangi" onclick="switchMainTab('malangi')"
-            class="btn-cute py-1.5 rounded-xl font-jua text-xs sm:text-sm bg-gradient-to-r from-pink-400 to-rose-400 text-white shadow-sm">
+            class="btn-cute py-1.5 rounded-xl font-jua text-[11px] sm:text-sm bg-gradient-to-r from-pink-400 to-rose-400 text-white shadow-sm">
             🍡 3D 말랑이
           </button>
           <button id="tab-btn-waxbu" onclick="switchMainTab('waxbu')"
-            class="btn-cute py-1.5 rounded-xl font-jua text-xs sm:text-sm text-slate-600 hover:bg-white/70">
+            class="btn-cute py-1.5 rounded-xl font-jua text-[11px] sm:text-sm text-slate-600 hover:bg-white/70">
             🫧 왁뿌볼
           </button>
           <button id="tab-btn-keycap" onclick="switchMainTab('keycap')"
-            class="btn-cute py-1.5 rounded-xl font-jua text-xs sm:text-sm text-slate-600 hover:bg-white/70">
+            class="btn-cute py-1.5 rounded-xl font-jua text-[11px] sm:text-sm text-slate-600 hover:bg-white/70">
             ⌨️ 3D 키캡
+          </button>
+          <button id="tab-btn-dressup" onclick="switchMainTab('dressup')"
+            class="btn-cute py-1.5 rounded-xl font-jua text-[11px] sm:text-sm text-slate-600 hover:bg-white/70">
+            🎀 꾸미기
           </button>
         </div>
       </div>
@@ -228,6 +235,13 @@
           <span class="text-xs font-jua text-purple-600">⌨️ 키캡 콤보</span>
           <span id="keycap-combo-text" class="font-jua text-sm text-pink-500">0 COMBO (최고 0)</span>
           <span id="keycap-rhythm-status" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">자유 타건</span>
+        </div>
+
+        <!-- Dressup Status Bar -->
+        <div id="gauge-dressup" class="hidden glass-pill rounded-full px-3 py-1 flex items-center justify-between gap-2">
+          <span class="text-xs font-jua text-pink-600">🎀 스타일링</span>
+          <span id="dressup-style-summary" class="font-jua text-xs sm:text-sm text-purple-600 truncate">기본 표정 · 기본 복장</span>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-pink-100 text-pink-600">실시간 반영</span>
         </div>
       </div>
 
@@ -325,6 +339,26 @@
             class="btn-cute glass-pill rounded-2xl py-2.5 md:py-3 px-2 flex items-center justify-center gap-1.5 font-jua text-xs sm:text-sm md:text-base bg-white text-slate-700 shadow-md">
             <span>🔍</span><span>1키 빅 키캡 보기</span>
           </button>
+        </div>
+      </div>
+
+      <!-- TAB 4 CONTROLS: 🎀 표정 & 옷 꾸미기 -->
+      <div id="controls-dressup" class="hidden flex flex-col gap-2">
+        <div class="glass-pill rounded-2xl p-2.5 flex flex-col gap-2 pointer-events-auto shadow-lg">
+          <!-- Sub-category selector + Quick Random/Reset -->
+          <div class="flex items-center justify-between gap-1.5">
+            <div class="grid grid-cols-3 gap-1 flex-1 bg-slate-100/90 p-1 rounded-xl">
+              <button id="dsub-expr" onclick="switchDressupSubTab('expr')" class="py-1 rounded-lg font-jua text-xs md:text-sm bg-white text-pink-600 shadow-sm">😊 표정</button>
+              <button id="dsub-hat" onclick="switchDressupSubTab('hat')" class="py-1 rounded-lg font-jua text-xs md:text-sm text-slate-500">👑 모자·머리</button>
+              <button id="dsub-outfit" onclick="switchDressupSubTab('outfit')" class="py-1 rounded-lg font-jua text-xs md:text-sm text-slate-500">👗 옷·소품</button>
+            </div>
+            <button onclick="randomizeDressup()" title="랜덤 코디" class="btn-cute px-2.5 py-1.5 rounded-xl bg-amber-100 text-amber-800 font-jua text-xs md:text-sm">🎲 랜덤</button>
+            <button onclick="resetDressup()" title="기본 복장" class="btn-cute px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-600 font-jua text-xs md:text-sm">↩️ 기본</button>
+          </div>
+          <!-- Dynamic Option Pills -->
+          <div id="dressup-options-grid" class="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+            <!-- Populated dynamically -->
+          </div>
         </div>
       </div>
 
@@ -428,13 +462,45 @@
     ];
 
     const TYPES = ['malangi', 'waxbu', 'keycap'];
-    const TYPE_LABELS = { malangi: '말랑이', waxbu: '왁뿌볼', keycap: '키캡' };
+    const TYPE_LABELS = { malangi: '말랑이', waxbu: '왁뿌볼', keycap: '키캡', dressup: '꾸미기' };
+
+    const EXPRESSIONS = [
+      { id: 'default', label: '기본 방긋', emoji: '😊' },
+      { id: 'happy',   label: '눈웃음 꺄', emoji: '😆' },
+      { id: 'sparkle', label: '초롱초롱',  emoji: '🥹' },
+      { id: 'crying',  label: '으앙 눈물', emoji: '😭' },
+      { id: 'angry',   label: '뿌우 화남', emoji: '😤' },
+      { id: 'sleepy',  label: '쿨쿨 졸림', emoji: '😴' }
+    ];
+
+    const HATS = [
+      { id: 'none',    label: '없음',     emoji: '🚫' },
+      { id: 'ribbon',  label: '핑크 리본', emoji: '🎀' },
+      { id: 'crown',   label: '황금 왕관', emoji: '👑' },
+      { id: 'beret',   label: '화가 베레모', emoji: '🎨' },
+      { id: 'flower',  label: '새싹 꽃핀', emoji: '🌱' },
+      { id: 'pajama',  label: '별 수면모', emoji: '🌙' }
+    ];
+
+    const OUTFITS = [
+      { id: 'none',    label: '기본',       emoji: '✨' },
+      { id: 'pochette',label: '곰돌이 가방', emoji: '🧸' },
+      { id: 'cape',    label: '딸기 망토',   emoji: '🍓' },
+      { id: 'overalls',label: '멜빵 바지',   emoji: '👖' },
+      { id: 'sailor',  label: '세일러 카라', emoji: '⚓' },
+      { id: 'sasumata',label: '토벌 사스마타', emoji: '🔱' }
+    ];
 
     let gameState = {
       coins: 80,
       starCandy: 0,
       unlocked: ['chiikawa_malangi', 'chiikawa_waxbu', 'chiikawa_keycap'], // 3/24 starter
-      selected: { malangi: 'chiikawa', waxbu: 'chiikawa', keycap: 'chiikawa' },
+      selected: { malangi: 'chiikawa', waxbu: 'chiikawa', keycap: 'chiikawa', dressup: 'chiikawa' },
+      customizer: {
+        expression: 'default',
+        hat: 'none',
+        outfit: 'none'
+      },
       materialType: 'mochi',
       waxFilling: 'syrup',
       waxCrispy: true,
@@ -454,6 +520,7 @@
     };
 
     let activeTab = 'malangi';
+    let activeDressupSub = 'expr';
     let activeBookTab = 'all';
     let gachaCategory = 'all';
 
@@ -462,7 +529,12 @@
         coins: 80,
         starCandy: 0,
         unlocked: ['chiikawa_malangi', 'chiikawa_waxbu', 'chiikawa_keycap'],
-        selected: { malangi: 'chiikawa', waxbu: 'chiikawa', keycap: 'chiikawa' },
+        selected: { malangi: 'chiikawa', waxbu: 'chiikawa', keycap: 'chiikawa', dressup: 'chiikawa' },
+        customizer: {
+          expression: 'default',
+          hat: 'none',
+          outfit: 'none'
+        },
         materialType: 'mochi',
         waxFilling: 'syrup',
         waxCrispy: true,
@@ -490,11 +562,13 @@
         ...parsed,
         unlocked: Array.isArray(parsed.unlocked) ? parsed.unlocked : defaults.unlocked,
         selected: { ...defaults.selected, ...(parsed.selected || {}) },
+        customizer: { ...defaults.customizer, ...(parsed.customizer || {}) },
         stats: { ...defaults.stats, ...(parsed.stats || {}) },
         claimedMissions: Array.isArray(parsed.claimedMissions) ? parsed.claimedMissions : []
       };
       SoundFX.muted = !!gameState.muted;
       updateHUD();
+      renderDressupOptions();
 
       if (squishyMesh && squishyMat) {
         applyMalangiChar(gameState.selected.malangi, true);
@@ -837,8 +911,9 @@
        ----------------------------------------- */
     const faceTextureCache = {};
 
-    function getCharacterFaceTexture(charId) {
-      if (faceTextureCache[charId]) return faceTextureCache[charId];
+    function getCharacterFaceTexture(charId, exprId = 'default', outfitId = 'none') {
+      const cacheKey = `${charId}_${exprId}_${outfitId}`;
+      if (faceTextureCache[cacheKey]) return faceTextureCache[cacheKey];
       const char = CHARACTERS.find(c => c.id === charId) || CHARACTERS[0];
 
       const canvas = document.createElement('canvas');
@@ -895,6 +970,49 @@
         });
       }
 
+      // Outfit body paint details (Overalls, Sailor collar, Strawberry cape trim)
+      if (outfitId === 'overalls') {
+        ctx.fillStyle = '#7FB3D5';
+        ctx.fillRect(0, 355, 512, 160);
+        ctx.strokeStyle = '#4A3528';
+        ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(0, 355); ctx.lineTo(512, 355); ctx.stroke();
+        // Straps & brass buttons
+        [185, 327].forEach(sx => {
+          ctx.fillStyle = '#7FB3D5';
+          ctx.fillRect(sx - 14, 318, 28, 42);
+          ctx.strokeRect(sx - 14, 318, 28, 42);
+          ctx.fillStyle = '#F7DC6F';
+          ctx.beginPath(); ctx.arc(sx, 366, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        });
+      } else if (outfitId === 'sailor') {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 342, 512, 170);
+        ctx.fillStyle = '#5D8AA8';
+        ctx.beginPath();
+        ctx.moveTo(155, 336);
+        ctx.lineTo(256, 392);
+        ctx.lineTo(357, 336);
+        ctx.lineTo(357, 358);
+        ctx.lineTo(256, 416);
+        ctx.lineTo(155, 358);
+        ctx.closePath();
+        ctx.fill();
+        // Red sailor ribbon bow
+        ctx.fillStyle = '#FF6B8B';
+        ctx.beginPath(); ctx.ellipse(242, 396, 15, 9, -0.25, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(270, 396, 15, 9, 0.25, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(256, 396, 7, 0, Math.PI * 2); ctx.fill();
+      } else if (outfitId === 'cape') {
+        ctx.fillStyle = '#FF758F';
+        ctx.fillRect(0, 346, 512, 166);
+        // Cute scalloped white lace collar
+        ctx.fillStyle = '#FFFFFF';
+        for (let sx = 130; sx <= 382; sx += 28) {
+          ctx.beginPath(); ctx.arc(sx, 348, 15, 0, Math.PI); ctx.fill();
+        }
+      }
+
       // Face center coordinates (u=0.5, v=0.5 -> x=256, y=268)
       const cx = 256, cy = 268;
       const lineBrown = '#4A3528';
@@ -902,7 +1020,15 @@
       // Eyebrows
       ctx.strokeStyle = lineBrown;
       ctx.lineCap = 'round';
-      if (charId === 'usagi') {
+      if (exprId === 'angry') {
+        ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.moveTo(cx - 58, cy - 30); ctx.lineTo(cx - 24, cy - 16); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx + 58, cy - 30); ctx.lineTo(cx + 24, cy - 16); ctx.stroke();
+      } else if (exprId === 'crying') {
+        ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(cx - 56, cy - 18); ctx.lineTo(cx - 26, cy - 30); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx + 56, cy - 18); ctx.lineTo(cx + 26, cy - 30); ctx.stroke();
+      } else if (charId === 'usagi') {
         ctx.lineWidth = 5;
         ctx.beginPath(); ctx.arc(cx - 42, cy - 32, 16, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
         ctx.beginPath(); ctx.arc(cx + 42, cy - 32, 16, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
@@ -935,17 +1061,54 @@
         ctx.fill(); ctx.stroke();
       }
 
-      // Sparkling Chibi Eyes
-      [-42, 42].forEach(ox => {
-        ctx.fillStyle = lineBrown;
-        ctx.beginPath();
-        ctx.ellipse(cx + ox, cy - 4, 13, charId === 'momonga' ? 10 : 14, 0, 0, Math.PI * 2);
-        ctx.fill();
-        // Big top-left white highlight + tiny bottom-right sparkle
-        ctx.fillStyle = '#FFFFFF';
-        ctx.beginPath(); ctx.arc(cx + ox - 4, cy - 8, 5, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(cx + ox + 4, cy + 2, 2.3, 0, Math.PI * 2); ctx.fill();
-      });
+      // Eyes based on Expression
+      if (exprId === 'happy') {
+        ctx.strokeStyle = lineBrown;
+        ctx.lineWidth = 6.5;
+        [-42, 42].forEach(ox => {
+          ctx.beginPath();
+          ctx.arc(cx + ox, cy + 2, 15, Math.PI * 1.12, Math.PI * 1.88);
+          ctx.stroke();
+        });
+      } else if (exprId === 'sleepy') {
+        ctx.strokeStyle = lineBrown;
+        ctx.lineWidth = 5.5;
+        [-42, 42].forEach(ox => {
+          ctx.beginPath();
+          ctx.arc(cx + ox, cy - 6, 14, Math.PI * 0.12, Math.PI * 0.88);
+          ctx.stroke();
+        });
+        // Little snot bubble
+        ctx.fillStyle = 'rgba(186, 230, 253, 0.78)';
+        ctx.strokeStyle = '#38BDF8';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(cx + 26, cy + 16, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      } else if (exprId === 'crying') {
+        ctx.strokeStyle = lineBrown;
+        ctx.lineWidth = 6;
+        // > < squeezed crying eyes + watery tears
+        ctx.beginPath(); ctx.moveTo(cx - 54, cy - 12); ctx.lineTo(cx - 32, cy - 2); ctx.lineTo(cx - 54, cy + 8); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx + 54, cy - 12); ctx.lineTo(cx + 32, cy - 2); ctx.lineTo(cx + 54, cy + 8); ctx.stroke();
+        ctx.fillStyle = '#7DD3FC';
+        [-58, 58].forEach(tx => {
+          ctx.beginPath(); ctx.ellipse(cx + tx, cy + 14, 9, 14, tx < 0 ? -0.3 : 0.3, 0, Math.PI * 2); ctx.fill();
+        });
+      } else {
+        // Sparkling Chibi Eyes (default, sparkle, angry)
+        [-42, 42].forEach(ox => {
+          ctx.fillStyle = lineBrown;
+          const ry = exprId === 'sparkle' ? 16 : (charId === 'momonga' ? 10 : 14);
+          ctx.beginPath();
+          ctx.ellipse(cx + ox, cy - 4, exprId === 'sparkle' ? 15 : 13, ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#FFFFFF';
+          ctx.beginPath(); ctx.arc(cx + ox - 4, cy - 8, exprId === 'sparkle' ? 6.5 : 5, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(cx + ox + 4, cy + 2, exprId === 'sparkle' ? 3.5 : 2.3, 0, Math.PI * 2); ctx.fill();
+          if (exprId === 'sparkle') {
+            ctx.beginPath(); ctx.arc(cx + ox - 5, cy + 4, 2.2, 0, Math.PI * 2); ctx.fill();
+          }
+        });
+      }
 
       // Momonga tiny light-blue nose dot
       if (charId === 'momonga') {
@@ -955,7 +1118,7 @@
 
       // Pink Cheeks with 3 cute diagonal blush lines
       [-72, 72].forEach(ox => {
-        ctx.fillStyle = 'rgba(255, 148, 174, 0.55)';
+        ctx.fillStyle = exprId === 'angry' ? 'rgba(255, 105, 135, 0.7)' : 'rgba(255, 148, 174, 0.55)';
         ctx.beginPath(); ctx.ellipse(cx + ox, cy + 16, 20, 12, 0, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = '#E06D88';
         ctx.lineWidth = 2.5;
@@ -967,32 +1130,54 @@
         });
       });
 
-      // Cute ω mouth + happy pink tongue
+      // Mouth based on Expression
       ctx.strokeStyle = lineBrown;
       ctx.lineWidth = 4.5;
-      ctx.beginPath();
-      ctx.arc(cx - 9, cy + 18, 9, 0.1 * Math.PI, 0.9 * Math.PI);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(cx + 9, cy + 18, 9, 0.1 * Math.PI, 0.9 * Math.PI);
-      ctx.stroke();
+      if (exprId === 'angry') {
+        // Pouty wavy triangle mouth
+        ctx.fillStyle = '#FF9AA2';
+        ctx.beginPath();
+        ctx.moveTo(cx - 14, cy + 26);
+        ctx.quadraticCurveTo(cx, cy + 14, cx + 14, cy + 26);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      } else if (exprId === 'crying') {
+        // Wobbly wide crying mouth
+        ctx.fillStyle = '#FF8FA3';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + 25, 16, 12, 0, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+      } else if (exprId === 'sleepy') {
+        // Tiny peaceful 'o' mouth
+        ctx.fillStyle = '#FF9AA2';
+        ctx.beginPath();
+        ctx.arc(cx, cy + 22, 6, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+      } else {
+        // Cute ω mouth + happy pink tongue
+        ctx.beginPath();
+        ctx.arc(cx - 9, cy + 18, 9, 0.1 * Math.PI, 0.9 * Math.PI);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(cx + 9, cy + 18, 9, 0.1 * Math.PI, 0.9 * Math.PI);
+        ctx.stroke();
 
-      // Little open smile tongue
-      ctx.fillStyle = '#FF8FA3';
-      ctx.beginPath();
-      ctx.ellipse(cx, cy + 29, 7, 9, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.lineWidth = 3.2;
-      ctx.stroke();
+        ctx.fillStyle = '#FF8FA3';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + 29, exprId === 'happy' ? 9 : 7, exprId === 'happy' ? 11 : 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 3.2;
+        ctx.stroke();
+      }
 
       const tex = new THREE.CanvasTexture(canvas);
       tex.needsUpdate = true;
-      faceTextureCache[charId] = tex;
+      faceTextureCache[cacheKey] = tex;
       return tex;
     }
 
-    // Build reusable 3D accessories for both Full Squishy & Mini Character Heads
-    function buildCharAccessories(charId, scale = 1, attachFn) {
+    // Build reusable 3D accessories + Customizable Hats & Outfits
+    function buildCharAccessories(charId, scale = 1, attachFn, custom = null) {
       const char = CHARACTERS.find(c => c.id === charId) || CHARACTERS[0];
       const whiteMat = new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.5 });
       const bodyMat = new THREE.MeshStandardMaterial({ color: char.bodyHex, roughness: 0.5 });
@@ -1071,6 +1256,117 @@
         const knot = new THREE.Mesh(new THREE.BoxGeometry(0.26 * scale, 0.46 * scale, 0.14 * scale), whiteMat);
         knot.rotation.z = -0.35;
         attachFn(knot, 0.92 * scale, -0.7 * scale, 0.25 * scale);
+      }
+
+      if (!custom) return;
+
+      // 3D Hats & Head Accessories
+      const hatTopY = charId === 'usagi' ? 1.16 : 1.12;
+      if (custom.hat === 'ribbon') {
+        const ribMat = new THREE.MeshStandardMaterial({ color: 0xFF6B9D, roughness: 0.35 });
+        const ribGroup = new THREE.Group();
+        const wingGeo = new THREE.SphereGeometry(0.22 * scale, 14, 14);
+        wingGeo.scale(1.3, 0.85, 0.55);
+        const leftW = new THREE.Mesh(wingGeo, ribMat); leftW.position.x = -0.2 * scale; leftW.rotation.z = 0.25;
+        const rightW = new THREE.Mesh(wingGeo, ribMat); rightW.position.x = 0.2 * scale; rightW.rotation.z = -0.25;
+        const centerK = new THREE.Mesh(new THREE.SphereGeometry(0.11 * scale, 12, 12), ribMat);
+        ribGroup.add(leftW, rightW, centerK);
+        ribGroup.rotation.z = -0.22;
+        attachFn(ribGroup, 0.46 * scale, 1.04 * scale, 0.45 * scale);
+      } else if (custom.hat === 'crown') {
+        const goldMat = new THREE.MeshStandardMaterial({ color: 0xFFD700, roughness: 0.22, metalness: 0.55 });
+        const gemMat = new THREE.MeshStandardMaterial({ color: 0xFF477E, roughness: 0.15 });
+        const crownGroup = new THREE.Group();
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.32 * scale, 0.26 * scale, 0.22 * scale, 16), goldMat);
+        crownGroup.add(base);
+        for (let i = 0; i < 5; i++) {
+          const ang = (i / 5) * Math.PI * 2;
+          const tip = new THREE.Mesh(new THREE.ConeGeometry(0.08 * scale, 0.16 * scale, 8), goldMat);
+          tip.position.set(Math.cos(ang) * 0.26 * scale, 0.16 * scale, Math.sin(ang) * 0.26 * scale);
+          crownGroup.add(tip);
+        }
+        const gem = new THREE.Mesh(new THREE.SphereGeometry(0.06 * scale, 10, 10), gemMat);
+        gem.position.set(0, 0, 0.3 * scale);
+        crownGroup.add(gem);
+        attachFn(crownGroup, 0, hatTopY * scale, 0.12 * scale);
+      } else if (custom.hat === 'beret') {
+        const beretMat = new THREE.MeshStandardMaterial({ color: 0xD97742, roughness: 0.65 });
+        const beretGroup = new THREE.Group();
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.46 * scale, 18, 14), beretMat);
+        cap.scale.set(1.15, 0.42, 1.15);
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03 * scale, 0.03 * scale, 0.12 * scale, 8), beretMat);
+        stem.position.y = 0.2 * scale;
+        beretGroup.add(cap, stem);
+        beretGroup.rotation.z = -0.26;
+        attachFn(beretGroup, 0.24 * scale, hatTopY * scale, 0.08 * scale);
+      } else if (custom.hat === 'flower') {
+        const stemMat = new THREE.MeshStandardMaterial({ color: 0x4ADE80, roughness: 0.45 });
+        const petalMat = new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.35 });
+        const centerMat = new THREE.MeshStandardMaterial({ color: 0xFACC15, roughness: 0.35 });
+        const flwGroup = new THREE.Group();
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.035 * scale, 0.045 * scale, 0.32 * scale, 8), stemMat);
+        stem.position.y = 0.14 * scale;
+        flwGroup.add(stem);
+        for (let p = 0; p < 5; p++) {
+          const ang = (p / 5) * Math.PI * 2;
+          const petal = new THREE.Mesh(new THREE.SphereGeometry(0.11 * scale, 10, 10), petalMat);
+          petal.scale.set(1, 0.45, 1);
+          petal.position.set(Math.cos(ang) * 0.14 * scale, 0.32 * scale, Math.sin(ang) * 0.14 * scale);
+          flwGroup.add(petal);
+        }
+        const core = new THREE.Mesh(new THREE.SphereGeometry(0.08 * scale, 10, 10), centerMat);
+        core.position.y = 0.34 * scale;
+        flwGroup.add(core);
+        attachFn(flwGroup, 0, hatTopY * scale, 0.08 * scale);
+      } else if (custom.hat === 'pajama') {
+        const capMat = new THREE.MeshStandardMaterial({ color: 0xA78BFA, roughness: 0.55 });
+        const pomMat = new THREE.MeshStandardMaterial({ color: 0xFEF08A, roughness: 0.4 });
+        const pajGroup = new THREE.Group();
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.36 * scale, 0.65 * scale, 16), capMat);
+        cone.rotation.z = -0.35;
+        const pom = new THREE.Mesh(new THREE.SphereGeometry(0.12 * scale, 12, 12), pomMat);
+        pom.position.set(0.24 * scale, 0.32 * scale, 0);
+        pajGroup.add(cone, pom);
+        attachFn(pajGroup, 0.1 * scale, (hatTopY + 0.08) * scale, 0.06 * scale);
+      }
+
+      // 3D Outfits & Handheld Props
+      if (custom.outfit === 'pochette') {
+        // Iconic Chiikawa Bear Pochette bag slung across shoulder!
+        const strapMat = new THREE.MeshStandardMaterial({ color: 0x7C4D34, roughness: 0.6 });
+        const bearMat = new THREE.MeshStandardMaterial({ color: 0xC68B59, roughness: 0.55 });
+        const strap = new THREE.Mesh(new THREE.TorusGeometry(1.16 * scale, 0.045 * scale, 10, 32), strapMat);
+        strap.rotation.set(0.25, 0.3, 0.72);
+        attachFn(strap, 0, -0.15 * scale, 0.04 * scale);
+
+        const bagGroup = new THREE.Group();
+        const bagBody = new THREE.Mesh(new THREE.SphereGeometry(0.26 * scale, 14, 14), bearMat);
+        bagBody.scale.set(1.1, 0.95, 0.65);
+        const ear1 = new THREE.Mesh(new THREE.SphereGeometry(0.09 * scale, 10, 10), bearMat);
+        ear1.position.set(-0.18 * scale, 0.2 * scale, 0);
+        const ear2 = new THREE.Mesh(new THREE.SphereGeometry(0.09 * scale, 10, 10), bearMat);
+        ear2.position.set(0.18 * scale, 0.2 * scale, 0);
+        bagGroup.add(bagBody, ear1, ear2);
+        attachFn(bagGroup, 0.78 * scale, -0.45 * scale, 0.88 * scale);
+      } else if (custom.outfit === 'cape') {
+        // Fluffy Strawberry Cape & Bow Tie
+        const capeMat = new THREE.MeshStandardMaterial({ color: 0xFF758F, roughness: 0.5 });
+        const bow = new THREE.Mesh(new THREE.SphereGeometry(0.13 * scale, 12, 12), whiteMat);
+        attachFn(bow, 0, -0.48 * scale, 1.18 * scale);
+        const backCape = new THREE.Mesh(new THREE.SphereGeometry(1.12 * scale, 18, 16, 0, Math.PI * 2, 0.45, 1.1), capeMat);
+        backCape.position.set(0, -0.12 * scale, -0.16 * scale);
+        attachFn(backCape, 0, -0.12 * scale, -0.16 * scale);
+      } else if (custom.outfit === 'sasumata') {
+        // Pink Sasumata Hunting Fork held on the right side!
+        const forkMat = new THREE.MeshStandardMaterial({ color: 0xFF8FAB, roughness: 0.3, metalness: 0.15 });
+        const forkGroup = new THREE.Group();
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.045 * scale, 0.045 * scale, 1.85 * scale, 10), forkMat);
+        const uHead = new THREE.Mesh(new THREE.TorusGeometry(0.24 * scale, 0.045 * scale, 10, 20, Math.PI), forkMat);
+        uHead.rotation.z = Math.PI;
+        uHead.position.y = 1.08 * scale;
+        forkGroup.add(shaft, uHead);
+        forkGroup.rotation.z = -0.22;
+        attachFn(forkGroup, 1.28 * scale, -0.1 * scale, 0.48 * scale);
       }
     }
 
@@ -1253,10 +1549,12 @@
 
     function applyMalangiChar(charId, silent = false) {
       gameState.selected.malangi = charId;
+      gameState.selected.dressup = charId;
       if (!silent) saveState();
       updateHUD();
 
-      squishyMat.map = getCharacterFaceTexture(charId);
+      const custom = gameState.customizer || { expression: 'default', hat: 'none', outfit: 'none' };
+      squishyMat.map = getCharacterFaceTexture(charId, custom.expression, custom.outfit);
       squishyMat.needsUpdate = true;
 
       while (featureGroup.children.length > 0) featureGroup.remove(featureGroup.children[0]);
@@ -1266,7 +1564,7 @@
         mesh.position.set(x, y, z);
         featureGroup.add(mesh);
         attachedFeatures.push({ mesh, vIdx: findNearestVertex(x, y, z), basePos: new THREE.Vector3(x, y, z) });
-      });
+      }, custom);
 
       triggerJiggle(true);
     }
@@ -1279,7 +1577,8 @@
           ? 'btn-cute px-2.5 py-1.5 rounded-xl text-xs md:text-sm font-jua bg-pink-500 text-white'
           : 'btn-cute px-2.5 py-1.5 rounded-xl text-xs md:text-sm font-jua bg-white/80 text-slate-600';
       });
-      const tex = getCharacterFaceTexture(gameState.selected.malangi);
+      const custom = gameState.customizer || { expression: 'default', hat: 'none', outfit: 'none' };
+      const tex = getCharacterFaceTexture(gameState.selected.malangi, custom.expression, custom.outfit);
       if (type === 'mochi') {
         squishyMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.56, metalness: 0.02 });
       } else if (type === 'jelly') {
@@ -1965,11 +2264,11 @@
       lastPointer.y = event.clientY;
       raycaster.setFromCamera(getPointerNDC(event), camera);
 
-      if (activeTab === 'malangi') {
+      if (activeTab === 'malangi' || activeTab === 'dressup') {
         const hits = raycaster.intersectObject(squishyMesh);
         if (hits.length > 0) {
           const hit = hits[0];
-          if (interactionMode === 'poke') {
+          if (interactionMode === 'poke' || activeTab === 'dressup') {
             SoundFX.playPoke();
             const n = hit.face.normal.clone().normalize();
             const inv = 1 / (2 * (grabRadius * 0.65) * (grabRadius * 0.65));
@@ -2020,7 +2319,7 @@
     }
 
     function onPointerMove(event) {
-      if (isDraggingSquishy && activeTab === 'malangi') {
+      if (isDraggingSquishy && (activeTab === 'malangi' || activeTab === 'dressup')) {
         raycaster.setFromCamera(getPointerNDC(event), camera);
         if (raycaster.ray.intersectPlane(dragPlane, dragCurrentWorld)) {
           dragDelta.subVectors(dragCurrentWorld, grabStartWorld);
@@ -2071,7 +2370,7 @@
       orbit.radius += (orbit.targetRadius - orbit.radius) * 0.12;
       updateCameraPosition(false);
 
-      if (activeTab === 'malangi') updateMalangiPhysics(dt);
+      if (activeTab === 'malangi' || activeTab === 'dressup') updateMalangiPhysics(dt);
       else if (activeTab === 'waxbu') updateWaxbuPhysics(dt, elapsedTotal);
       else updateKeycapPhysics(dt);
 
@@ -2085,28 +2384,32 @@
       activeTab = tab;
       SoundFX.playPoke();
 
-      malangiGroup.visible = tab === 'malangi';
+      malangiGroup.visible = (tab === 'malangi' || tab === 'dressup');
       waxbuGroup.visible = tab === 'waxbu';
       keycapGroup.visible = tab === 'keycap';
       floorRing.visible = tab !== 'keycap';
 
       document.body.className = `theme-${tab}`;
 
-      // Smooth camera angle preset for keycap board
+      // Smooth camera angle preset
       if (tab === 'keycap') {
         orbit.targetTheta = 0;
         orbit.targetPhi = Math.PI * 0.27;
         orbit.targetRadius = window.innerWidth < 640 ? 6.8 : 6.2;
+      } else if (tab === 'dressup') {
+        orbit.targetTheta = 0;
+        orbit.targetPhi = Math.PI * 0.43;
+        orbit.targetRadius = 6.2;
       } else {
         orbit.targetPhi = Math.PI * 0.42;
         orbit.targetRadius = 6.4;
       }
 
-      ['malangi', 'waxbu', 'keycap'].forEach(t => {
+      ['malangi', 'waxbu', 'keycap', 'dressup'].forEach(t => {
         const active = t === tab;
         document.getElementById(`tab-btn-${t}`).className = active
-          ? 'btn-cute py-1.5 rounded-xl font-jua text-xs sm:text-sm bg-gradient-to-r from-pink-400 to-rose-400 text-white shadow-sm'
-          : 'btn-cute py-1.5 rounded-xl font-jua text-xs sm:text-sm text-slate-600 hover:bg-white/70';
+          ? 'btn-cute py-1.5 rounded-xl font-jua text-[11px] sm:text-sm bg-gradient-to-r from-pink-400 to-rose-400 text-white shadow-sm'
+          : 'btn-cute py-1.5 rounded-xl font-jua text-[11px] sm:text-sm text-slate-600 hover:bg-white/70';
         document.getElementById(`gauge-${t}`).classList.toggle('hidden', !active);
         document.getElementById(`controls-${t}`).classList.toggle('hidden', !active);
       });
@@ -2114,12 +2417,14 @@
       const hints = {
         malangi: '캐릭터를 잡고 이리저리 쭉~ 늘려보세요!',
         waxbu: '왕복 바늘이 노란 구간에 올 때 터치/STOP 버튼으로 멈추세요!',
-        keycap: '3D 키캡을 누르거나 키보드 1~8 / QWER·ASDF로 타건하세요!'
+        keycap: '3D 키캡을 누르거나 키보드 1~8 / QWER·ASDF로 타건하세요!',
+        dressup: '표정과 모자, 귀여운 옷을 골라 나만의 스타일로 꾸며보세요!'
       };
       document.getElementById('hint-text').textContent = hints[tab];
       document.getElementById('hint-pill').style.opacity = '1';
 
       if (tab === 'waxbu') updateWaxStageUI();
+      if (tab === 'dressup') renderDressupOptions();
       updateHUD();
     }
 
@@ -2141,11 +2446,95 @@
 
       document.getElementById('keycap-combo-text').textContent = `${currentCombo} COMBO (최고 ${gameState.stats.maxCombo})`;
 
-      const selCharId = gameState.selected[activeTab];
+      const cust = gameState.customizer || { expression: 'default', hat: 'none', outfit: 'none' };
+      const exprObj = EXPRESSIONS.find(e => e.id === cust.expression) || EXPRESSIONS[0];
+      const hatObj = HATS.find(h => h.id === cust.hat) || HATS[0];
+      const outObj = OUTFITS.find(o => o.id === cust.outfit) || OUTFITS[0];
+      const sumEl = document.getElementById('dressup-style-summary');
+      if (sumEl) {
+        sumEl.textContent = `${exprObj.label} · ${hatObj.id === 'none' ? '모자 없음' : hatObj.label} · ${outObj.id === 'none' ? '기본 옷' : outObj.label}`;
+      }
+
+      const selCharId = activeTab === 'dressup' ? gameState.selected.malangi : gameState.selected[activeTab];
       const char = CHARACTERS.find(c => c.id === selCharId) || CHARACTERS[0];
       document.getElementById('hud-emoji').textContent = char.emoji;
       document.getElementById('hud-title').textContent = char.name;
-      document.getElementById('hud-subtitle').textContent = `3D ${TYPE_LABELS[activeTab]}`;
+      document.getElementById('hud-subtitle').textContent = activeTab === 'dressup' ? '표정·옷 꾸미기' : `3D ${TYPE_LABELS[activeTab]}`;
+    }
+
+    /* -----------------------------------------
+       9-B. Dress-up & Expression Customizer Logic
+       ----------------------------------------- */
+    function switchDressupSubTab(sub) {
+      activeDressupSub = sub;
+      SoundFX.playPoke();
+      ['expr', 'hat', 'outfit'].forEach(k => {
+        const el = document.getElementById(`dsub-${k}`);
+        if (el) {
+          el.className = k === sub
+            ? 'py-1 rounded-lg font-jua text-xs md:text-sm bg-white text-pink-600 shadow-sm'
+            : 'py-1 rounded-lg font-jua text-xs md:text-sm text-slate-500';
+        }
+      });
+      renderDressupOptions();
+    }
+
+    function renderDressupOptions() {
+      const grid = document.getElementById('dressup-options-grid');
+      if (!grid) return;
+      const cust = gameState.customizer || { expression: 'default', hat: 'none', outfit: 'none' };
+      const items = activeDressupSub === 'expr' ? EXPRESSIONS
+        : activeDressupSub === 'hat' ? HATS
+        : OUTFITS;
+      const currentVal = activeDressupSub === 'expr' ? cust.expression
+        : activeDressupSub === 'hat' ? cust.hat
+        : cust.outfit;
+
+      grid.innerHTML = items.map(item => {
+        const active = item.id === currentVal;
+        return `
+          <button onclick="selectDressupItem('${activeDressupSub}', '${item.id}')"
+            class="btn-cute py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 border-2 ${
+              active ? 'border-pink-400 bg-pink-50 text-pink-700 shadow-sm' : 'border-slate-100 bg-white/90 text-slate-600 hover:bg-white'
+            }">
+            <span class="text-lg md:text-xl leading-none">${item.emoji}</span>
+            <span class="font-jua text-[11px] md:text-xs leading-tight truncate w-full text-center">${item.label}</span>
+          </button>`;
+      }).join('');
+    }
+
+    function selectDressupItem(category, id) {
+      if (!gameState.customizer) gameState.customizer = { expression: 'default', hat: 'none', outfit: 'none' };
+      if (category === 'expr') gameState.customizer.expression = id;
+      else if (category === 'hat') gameState.customizer.hat = id;
+      else if (category === 'outfit') gameState.customizer.outfit = id;
+
+      SoundFX.playBoing();
+      spawnFloatingFX(window.innerWidth / 2, window.innerHeight * 0.42, '✨');
+      applyMalangiChar(gameState.selected.malangi);
+      renderDressupOptions();
+    }
+
+    function randomizeDressup() {
+      const pick = arr => arr[Math.floor(Math.random() * arr.length)].id;
+      gameState.customizer = {
+        expression: pick(EXPRESSIONS),
+        hat: pick(HATS),
+        outfit: pick(OUTFITS)
+      };
+      SoundFX.playFanfare();
+      spawnFloatingFX(window.innerWidth / 2, window.innerHeight * 0.4, '🎲✨');
+      applyMalangiChar(gameState.selected.malangi);
+      renderDressupOptions();
+      showToast('🎲 랜덤 코디 변신 완료!', 'success');
+    }
+
+    function resetDressup() {
+      gameState.customizer = { expression: 'default', hat: 'none', outfit: 'none' };
+      SoundFX.playPoke();
+      applyMalangiChar(gameState.selected.malangi);
+      renderDressupOptions();
+      showToast('↩️ 기본 표정과 복장으로 돌아왔어요!', 'info');
     }
 
     function setInteractionMode(mode) {
@@ -2432,6 +2821,7 @@
       switchMainTab, setMaterialType, updateSoftness, setInteractionMode, triggerJiggle,
       setWaxFilling, toggleWaxCrispiness, triggerWaxStopAction, spawnFreshWaxbu,
       setSwitchType, toggleRhythmMode, toggleKeycapView,
+      switchDressupSubTab, selectDressupItem, randomizeDressup, resetDressup,
       selectCollectible, craftCollectible, claimMission, rollGacha,
       toggleSound, manualSaveGame, openResetModal, closeResetModal, confirmResetData
     });
@@ -2441,6 +2831,7 @@
        ----------------------------------------- */
     window.onload = async function () {
       updateHUD();
+      renderDressupOptions();
       initThree();
       animate();
       await initCloudStorage();
