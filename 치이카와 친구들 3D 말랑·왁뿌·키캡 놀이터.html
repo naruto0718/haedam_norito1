@@ -1,0 +1,2450 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>치이카와 친구들 3D 말랑·왁뿌·키캡 놀이터</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Google Fonts: Jua & Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: 'Noto Sans KR', sans-serif;
+      transition: background 0.5s ease;
+      touch-action: none;
+      color: #4A3728;
+    }
+
+    body.theme-malangi {
+      background: radial-gradient(circle at 50% 35%, #FFFDF9 0%, #FFEFF4 48%, #EBF6FF 100%);
+    }
+    body.theme-waxbu {
+      background: radial-gradient(circle at 50% 35%, #F9FCFF 0%, #E8F4FF 48%, #F3EBFF 100%);
+    }
+    body.theme-keycap {
+      background: radial-gradient(circle at 50% 35%, #FFFDF7 0%, #F4EEFF 48%, #FFEBF2 100%);
+    }
+
+    .font-jua {
+      font-family: 'Jua', sans-serif;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      cursor: grab;
+    }
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    .glass-pill {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 2px solid rgba(255, 255, 255, 0.96);
+      box-shadow: 0 8px 22px rgba(149, 120, 145, 0.14);
+    }
+
+    .btn-cute {
+      transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease;
+    }
+    .btn-cute:active:not(:disabled) {
+      transform: scale(0.93) translateY(2px);
+    }
+
+    input[type="range"].pastel-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 8px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #FFD6E0 0%, #C8B6FF 100%);
+      outline: none;
+    }
+    input[type="range"].pastel-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      border: 3px solid #FF7AA2;
+      box-shadow: 0 2px 6px rgba(255, 122, 162, 0.4);
+      cursor: pointer;
+    }
+
+    @keyframes floatUpFade {
+      0% { transform: translate(-50%, 0) scale(0.75); opacity: 1; }
+      100% { transform: translate(-50%, -72px) scale(1.25); opacity: 0; }
+    }
+    .floating-fx {
+      position: fixed;
+      pointer-events: none;
+      z-index: 35;
+      animation: floatUpFade 0.8s ease-out forwards;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.78); opacity: 0; }
+      70% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    @keyframes pulsePerfect {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.7); }
+      50% { box-shadow: 0 0 14px 4px rgba(251, 191, 36, 0.85); }
+    }
+    .perfect-glow {
+      animation: pulsePerfect 0.6s infinite;
+    }
+
+    .nice-scroll::-webkit-scrollbar { height: 5px; width: 5px; }
+    .nice-scroll::-webkit-scrollbar-thumb { background: rgba(244, 143, 177, 0.55); border-radius: 99px; }
+  </style>
+</head>
+<body class="theme-malangi">
+
+  <!-- 3D Three.js Canvas -->
+  <div id="canvas-container"></div>
+
+  <!-- Toast Box -->
+  <div id="toast-box" class="fixed top-36 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-1.5 w-11/12 max-w-xs"></div>
+
+  <!-- =========================================
+       TOP HUD & 3-TAB NAVIGATION
+       ========================================= -->
+  <header class="fixed top-0 left-0 right-0 z-20 p-2 sm:p-3 pointer-events-none">
+    <div class="max-w-3xl mx-auto flex flex-col gap-1.5">
+
+      <!-- Row 1: Character Badge & Currencies -->
+      <div class="flex items-center justify-between gap-1.5">
+        <div class="glass-pill rounded-full px-3 py-1 flex items-center gap-2 pointer-events-auto">
+          <span id="hud-emoji" class="text-xl leading-none">🐹</span>
+          <div>
+            <div id="hud-title" class="font-jua text-sm sm:text-base leading-tight text-amber-950">치이카와</div>
+            <div id="hud-subtitle" class="text-[10px] text-pink-500 font-bold leading-none">3D 말랑이</div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1 sm:gap-1.5 pointer-events-auto">
+          <!-- Coins -->
+          <div class="glass-pill rounded-full px-2.5 py-1 flex items-center gap-1" title="코인">
+            <span class="text-sm leading-none">🪙</span>
+            <span id="coin-display" class="font-jua text-sm sm:text-base text-amber-600">80</span>
+          </div>
+          <!-- Star Candy (Duplicate Shards) -->
+          <div class="glass-pill rounded-full px-2.5 py-1 flex items-center gap-1" title="별사탕 조각">
+            <span class="text-sm leading-none">🍬</span>
+            <span id="candy-display" class="font-jua text-sm sm:text-base text-purple-600">0</span>
+          </div>
+          <!-- Collection & Gacha Button -->
+          <button onclick="openBookModal('all')"
+            class="btn-cute glass-pill rounded-full px-2.5 sm:px-3 py-1 flex items-center gap-1 text-pink-600 font-jua text-xs sm:text-sm hover:bg-white">
+            <span>📖</span>
+            <span id="book-progress-pill">3/24</span>
+          </button>
+          <!-- Manual Cloud Save Status / Button -->
+          <button id="save-btn" onclick="manualSaveGame()" title="진행 상황 저장하기"
+            class="btn-cute glass-pill rounded-full px-2.5 py-1 flex items-center gap-1 text-emerald-600 font-jua text-xs sm:text-sm hover:bg-white">
+            <span>💾</span>
+            <span id="save-status-text" class="hidden sm:inline">저장됨</span>
+          </button>
+          <!-- Sound Toggle -->
+          <button id="sound-btn" onclick="toggleSound()" title="소리 켜기/끄기"
+            class="btn-cute glass-pill w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-base hover:bg-white">
+            🔊
+          </button>
+        </div>
+      </div>
+
+      <!-- Row 2: 3 Main Interactive Tabs -->
+      <div class="flex justify-center pointer-events-auto">
+        <div class="glass-pill rounded-2xl p-1 grid grid-cols-3 gap-1 w-full max-w-md">
+          <button id="tab-btn-malangi" onclick="switchMainTab('malangi')"
+            class="btn-cute py-1.5 rounded-xl font-jua text-xs sm:text-sm bg-gradient-to-r from-pink-400 to-rose-400 text-white shadow-sm">
+            🍡 3D 말랑이
+          </button>
+          <button id="tab-btn-waxbu" onclick="switchMainTab('waxbu')"
+            class="btn-cute py-1.5 rounded-xl font-jua text-xs sm:text-sm text-slate-600 hover:bg-white/70">
+            🫧 왁뿌볼
+          </button>
+          <button id="tab-btn-keycap" onclick="switchMainTab('keycap')"
+            class="btn-cute py-1.5 rounded-xl font-jua text-xs sm:text-sm text-slate-600 hover:bg-white/70">
+            ⌨️ 3D 키캡
+          </button>
+        </div>
+      </div>
+
+      <!-- Row 3: Dynamic Mode Gauge -->
+      <div class="max-w-sm w-full mx-auto pointer-events-none">
+        <!-- Malangi Gauge -->
+        <div id="gauge-malangi" class="glass-pill rounded-full px-3 py-1 flex items-center gap-2">
+          <span class="text-xs font-jua text-pink-500 whitespace-nowrap">💖 힐링</span>
+          <div class="flex-1 h-2.5 bg-pink-100 rounded-full overflow-hidden">
+            <div id="healing-bar" class="h-full bg-gradient-to-r from-pink-400 via-purple-400 to-amber-400 transition-all duration-150 rounded-full" style="width: 0%;"></div>
+          </div>
+          <span id="healing-text" class="text-[11px] font-jua text-purple-600 whitespace-nowrap">0%</span>
+        </div>
+
+        <!-- Waxbu Pressure Gauge with PERFECT Zone -->
+        <div id="gauge-waxbu" class="hidden glass-pill rounded-full px-3 py-1 flex items-center gap-2">
+          <span id="wax-stage-label" class="text-xs font-jua text-sky-600 whitespace-nowrap">🫧 1단계</span>
+          <div class="flex-1 h-3.5 bg-sky-100 rounded-full overflow-hidden relative border border-sky-200/80">
+            <!-- Dynamic Target Sweet-Spot Zone (Narrower per stage) -->
+            <div id="wax-target-zone" class="absolute top-0 bottom-0 bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-300 border-x-2 border-amber-500 z-10 transition-all duration-200" style="left: 33%; width: 34%;"></div>
+            <!-- Moving Cursor Needle -->
+            <div id="wax-cursor" class="absolute top-0 bottom-0 w-2 -ml-1 bg-rose-500 rounded-full shadow-md z-20" style="left: 0%;"></div>
+          </div>
+          <span id="wax-combo-badge" class="text-[11px] font-jua text-amber-600 whitespace-nowrap">0연속</span>
+          <span id="perfect-badge" class="hidden text-[10px] font-jua bg-amber-400 text-white px-1.5 py-0.5 rounded-full perfect-glow">STOP!</span>
+        </div>
+
+        <!-- Keycap Rhythm / Combo Bar -->
+        <div id="gauge-keycap" class="hidden glass-pill rounded-full px-3 py-1 flex items-center justify-between gap-2">
+          <span class="text-xs font-jua text-purple-600">⌨️ 키캡 콤보</span>
+          <span id="keycap-combo-text" class="font-jua text-sm text-pink-500">0 COMBO (최고 0)</span>
+          <span id="keycap-rhythm-status" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">자유 타건</span>
+        </div>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- Subtle Hint Pill -->
+  <div id="hint-pill" class="fixed top-36 sm:top-40 left-1/2 -translate-x-1/2 z-20 pointer-events-none transition-opacity duration-500">
+    <div id="hint-text" class="bg-amber-950/70 backdrop-blur-md text-white text-xs font-medium px-3.5 py-1 rounded-full shadow whitespace-nowrap">
+      캐릭터를 잡고 이리저리 쭉~ 늘려보세요!
+    </div>
+  </div>
+
+  <!-- =========================================
+       BOTTOM CONTROLS DOCK (Tablet & Safe-Area Optimized)
+       ========================================= -->
+  <footer class="fixed bottom-0 left-0 right-0 z-30 px-3 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-6 pointer-events-none">
+    <div class="max-w-xl mx-auto">
+
+      <!-- TAB 1 CONTROLS: 3D 말랑이 -->
+      <div id="controls-malangi" class="flex flex-col gap-2">
+        <div class="glass-pill rounded-2xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 pointer-events-auto shadow-lg">
+          <div class="flex items-center gap-1.5">
+            <button id="mat-mochi" onclick="setMaterialType('mochi')" class="btn-cute px-2.5 py-1.5 rounded-xl text-xs md:text-sm font-jua bg-pink-500 text-white">🍡 모찌</button>
+            <button id="mat-jelly" onclick="setMaterialType('jelly')" class="btn-cute px-2.5 py-1.5 rounded-xl text-xs md:text-sm font-jua bg-white/80 text-slate-600">🍬 젤리</button>
+            <button id="mat-glitter" onclick="setMaterialType('glitter')" class="btn-cute px-2.5 py-1.5 rounded-xl text-xs md:text-sm font-jua bg-white/80 text-slate-600">✨ 글리터</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs md:text-sm font-jua text-slate-600">말랑도</span>
+            <input id="softness-slider" type="range" min="1" max="10" value="7" oninput="updateSoftness(this.value)" class="pastel-slider w-24 md:w-32" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 pointer-events-auto">
+          <button id="mode-stretch" onclick="setInteractionMode('stretch')"
+            class="btn-cute glass-pill rounded-2xl py-2.5 md:py-3 px-2 flex items-center justify-center gap-1.5 font-jua text-xs sm:text-sm md:text-base bg-gradient-to-r from-pink-400 to-rose-400 text-white shadow-md">
+            <span>✋</span><span>늘리기</span>
+          </button>
+          <button id="mode-poke" onclick="setInteractionMode('poke')"
+            class="btn-cute glass-pill rounded-2xl py-2.5 md:py-3 px-2 flex items-center justify-center gap-1.5 font-jua text-xs sm:text-sm md:text-base text-slate-700 shadow-md">
+            <span>👇</span><span>꾹 누르기</span>
+          </button>
+          <button onclick="triggerJiggle()"
+            class="btn-cute glass-pill rounded-2xl py-2.5 md:py-3 px-2 flex items-center justify-center gap-1.5 font-jua text-xs sm:text-sm md:text-base bg-gradient-to-r from-sky-400 to-indigo-400 text-white shadow-md">
+            <span>🌀</span><span>흔들기</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- TAB 2 CONTROLS: 🫧 왁뿌볼 -->
+      <div id="controls-waxbu" class="hidden flex flex-col gap-2">
+        <div class="glass-pill rounded-2xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 pointer-events-auto shadow-lg">
+          <div class="flex items-center gap-1.5">
+            <button id="fill-syrup" onclick="setWaxFilling('syrup')" class="btn-cute px-2.5 py-1.5 rounded-xl text-xs md:text-sm font-jua bg-sky-500 text-white">💧 시럽</button>
+            <button id="fill-pearl" onclick="setWaxFilling('pearl')" class="btn-cute px-2.5 py-1.5 rounded-xl text-xs md:text-sm font-jua bg-white/80 text-slate-600">🫧 진주</button>
+            <button id="fill-star" onclick="setWaxFilling('star')" class="btn-cute px-2.5 py-1.5 rounded-xl text-xs md:text-sm font-jua bg-white/80 text-slate-600">✨ 별</button>
+            <button id="fill-heart" onclick="setWaxFilling('heart')" class="btn-cute px-2.5 py-1.5 rounded-xl text-xs md:text-sm font-jua bg-white/80 text-slate-600">💖 하트</button>
+          </div>
+          <button id="btn-crispiness" onclick="toggleWaxCrispiness()"
+            class="btn-cute px-2.5 py-1.5 rounded-xl text-xs md:text-sm font-jua bg-amber-100 text-amber-800 border border-amber-200">
+            🧊 바삭 (+20%🪙)
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 pointer-events-auto">
+          <button id="btn-wax-pop" onclick="triggerWaxStopAction()"
+            class="btn-cute glass-pill rounded-2xl py-2.5 md:py-3 px-2 flex items-center justify-center gap-1.5 font-jua text-xs sm:text-sm md:text-base bg-gradient-to-r from-amber-400 via-rose-400 to-pink-500 text-white shadow-md">
+            <span>🎯</span><span>타이밍 멈춤! (STOP)</span>
+          </button>
+          <button onclick="spawnFreshWaxbu()"
+            class="btn-cute glass-pill rounded-2xl py-2.5 md:py-3 px-2 flex items-center justify-center gap-1.5 font-jua text-xs sm:text-sm md:text-base bg-gradient-to-r from-sky-400 to-purple-500 text-white shadow-md">
+            <span>🫧</span><span>새 왁뿌볼 꺼내기</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- TAB 3 CONTROLS: ⌨️ 3D 키캡 -->
+      <div id="controls-keycap" class="hidden flex flex-col gap-2">
+        <div class="glass-pill rounded-2xl px-3 py-2 flex flex-wrap items-center justify-between gap-1.5 pointer-events-auto shadow-lg">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button id="sw-blue" onclick="setSwitchType('blue')" class="btn-cute px-2.5 py-1.5 rounded-xl text-xs md:text-sm font-jua bg-sky-500 text-white">💙 청축</button>
+            <button id="sw-red" onclick="setSwitchType('red')" class="btn-cute px-2.5 py-1.5 rounded-xl text-xs md:text-sm font-jua bg-white/80 text-slate-600">❤️ 적축</button>
+            <button id="sw-brown" onclick="setSwitchType('brown')" class="btn-cute px-2.5 py-1.5 rounded-xl text-xs md:text-sm font-jua bg-white/80 text-slate-600">🤎 갈축</button>
+            <button id="sw-creamy" onclick="setSwitchType('creamy')" class="btn-cute px-2.5 py-1.5 rounded-xl text-xs md:text-sm font-jua bg-white/80 text-slate-600">🍑 보글축</button>
+          </div>
+          <span class="text-xs text-slate-500 font-medium hidden md:inline">키보드 1~8 / QWER·ASDF</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 pointer-events-auto">
+          <button id="btn-rhythm-toggle" onclick="toggleRhythmMode()"
+            class="btn-cute glass-pill rounded-2xl py-2.5 md:py-3 px-2 flex items-center justify-center gap-1.5 font-jua text-xs sm:text-sm md:text-base bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-md">
+            <span>🎵</span><span>리듬 콤보 도전</span>
+          </button>
+          <button id="btn-keycap-view" onclick="toggleKeycapView()"
+            class="btn-cute glass-pill rounded-2xl py-2.5 md:py-3 px-2 flex items-center justify-center gap-1.5 font-jua text-xs sm:text-sm md:text-base bg-white text-slate-700 shadow-md">
+            <span>🔍</span><span>1키 빅 키캡 보기</span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </footer>
+
+  <!-- =========================================
+       MODAL: 도감 & 캡슐 뽑기 & 도전 미션
+       ========================================= -->
+  <div id="book-modal" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-3">
+    <div class="bg-white/95 rounded-[2rem] p-4 sm:p-5 w-full max-w-lg shadow-2xl border-4 border-pink-200 animate-pop max-h-[88vh] flex flex-col">
+      <!-- Header -->
+      <div class="flex items-center justify-between mb-2.5">
+        <div>
+          <h2 class="font-jua text-xl sm:text-2xl text-amber-950 flex items-center gap-1.5">
+            📖 치이카와 친구들 도감
+          </h2>
+          <p id="modal-stats-sub" class="text-[11px] text-slate-500">수집률 3/24 (13%) · 별사탕 0개</p>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button onclick="openResetModal()" title="데이터 초기화" class="w-8 h-8 rounded-full bg-rose-50 text-rose-500 text-sm hover:bg-rose-100">🔄</button>
+          <button onclick="closeBookModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold hover:bg-slate-200">✕</button>
+        </div>
+      </div>
+
+      <!-- Modal Tabs -->
+      <div class="grid grid-cols-3 sm:grid-cols-6 gap-1 bg-slate-100 p-1 rounded-2xl mb-3">
+        <button id="btab-all" onclick="switchBookTab('all')" class="py-1.5 rounded-xl font-jua text-xs bg-white text-pink-600 shadow-sm">전체</button>
+        <button id="btab-malangi" onclick="switchBookTab('malangi')" class="py-1.5 rounded-xl font-jua text-xs text-slate-500">🍡 말랑이</button>
+        <button id="btab-waxbu" onclick="switchBookTab('waxbu')" class="py-1.5 rounded-xl font-jua text-xs text-slate-500">🫧 왁뿌볼</button>
+        <button id="btab-keycap" onclick="switchBookTab('keycap')" class="py-1.5 rounded-xl font-jua text-xs text-slate-500">⌨️ 키캡</button>
+        <button id="btab-missions" onclick="switchBookTab('missions')" class="py-1.5 rounded-xl font-jua text-xs text-slate-500">🏆 미션</button>
+        <button id="btab-gacha" onclick="switchBookTab('gacha')" class="py-1.5 rounded-xl font-jua text-xs text-slate-500">🎁 뽑기</button>
+      </div>
+
+      <!-- Dynamic Body -->
+      <div id="book-body" class="flex-1 overflow-y-auto nice-scroll pr-1 pb-2">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================
+       MODAL: 데이터 초기화 확인
+       ========================================= -->
+  <div id="reset-modal" class="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl p-5 w-full max-w-xs text-center shadow-2xl border-4 border-rose-200 animate-pop">
+      <div class="text-4xl mb-2">🔄</div>
+      <h3 class="font-jua text-xl text-slate-800">처음부터 다시 시작할까요?</h3>
+      <p class="text-xs text-slate-500 mt-1 mb-4">모든 코인, 별사탕, 도감, 미션 기록이 초기화됩니다.</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="closeResetModal()" class="py-2 rounded-xl bg-slate-100 text-slate-600 font-jua">취소</button>
+        <button onclick="confirmResetData()" class="py-2 rounded-xl bg-rose-500 text-white font-jua">초기화</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================
+       JAVASCRIPT: 8 Characters + 3D Scenes + Cloud Persistence
+       ========================================= -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let unsubSaveDoc = null;
+    let saveDebounceTimer = null;
+
+    /* -----------------------------------------
+       1. 8 Characters Definition & Rarity System
+       ----------------------------------------- */
+    const RARITY = {
+      common:    { label: '일반', color: 'bg-slate-200 text-slate-700', border: 'border-slate-200', rate: 0.52, craftCost: 60,  dupCandy: 15 },
+      rare:      { label: '희귀', color: 'bg-sky-100 text-sky-700',     border: 'border-sky-300',   rate: 0.30, craftCost: 120, dupCandy: 25 },
+      epic:      { label: '에픽', color: 'bg-purple-100 text-purple-700', border: 'border-purple-300', rate: 0.14, craftCost: 220, dupCandy: 40 },
+      legendary: { label: '전설', color: 'bg-amber-200 text-amber-900', border: 'border-amber-400', rate: 0.04, craftCost: 400, dupCandy: 60 }
+    };
+
+    const CHARACTERS = [
+      { id: 'chiikawa',  name: '치이카와', emoji: '🐹', rarity: 'common',    bodyHex: '#FFFFFF', accentHex: '#FFB7C5', waxHex: 0xFFD6E0, coreHex: 0xFF85A2, keyHex: 0xFFF5F8, missionId: null },
+      { id: 'hachiware', name: '하치와레', emoji: '🐱', rarity: 'common',    bodyHex: '#FFFFFF', accentHex: '#6C95B5', waxHex: 0xB8D8EE, coreHex: 0x6C95B5, keyHex: 0xEAF4FC, missionId: null },
+      { id: 'usagi',     name: '우사기',   emoji: '🐰', rarity: 'rare',      bodyHex: '#FFF2CC', accentHex: '#F9B8C4', waxHex: 0xFFF0B8, coreHex: 0xF4B942, keyHex: 0xFFF9E6, missionId: null },
+      { id: 'kurimanju', name: '쿠리만쥬', emoji: '🌰', rarity: 'rare',      bodyHex: '#F6E2BE', accentHex: '#8C5D42', waxHex: 0xE8CCA0, coreHex: 0x8C5D42, keyHex: 0xFAF0DC, missionId: null },
+      { id: 'momonga',   name: '모몽가',   emoji: '🐿️', rarity: 'epic',      bodyHex: '#FFFFFF', accentHex: '#B8DDF0', waxHex: 0xCBE8F6, coreHex: 0x7BC4E8, keyHex: 0xEEF8FD, missionId: 'm_stretch' },
+      { id: 'shisa',     name: '시사',     emoji: '🦁', rarity: 'epic',      bodyHex: '#FFF9EC', accentHex: '#E89652', waxHex: 0xFAD2A7, coreHex: 0xE89652, keyHex: 0xFFF3E4, missionId: 'm_perfect' },
+      { id: 'kani',      name: '카니',     emoji: '🦀', rarity: 'legendary', bodyHex: '#FFFFFF', accentHex: '#F9C6CF', waxHex: 0xFBCAD3, coreHex: 0xF2849E, keyHex: 0xFFEDF1, missionId: 'm_combo' },
+      { id: 'rakko',     name: '랏코',     emoji: '🦦', rarity: 'legendary', bodyHex: '#F2D8B3', accentHex: '#FFFFFF', waxHex: 0xEAD0A8, coreHex: 0xC69C6D, keyHex: 0xFBF3E4, missionId: 'm_coins' }
+    ];
+
+    const MISSIONS = [
+      { id: 'm_stretch', title: '말랑이 늘리기 달인', desc: '말랑이 누적 1,500cm 늘리기', target: 1500, statKey: 'stretchCm', rewardCoin: 120, rewardCandy: 40, unlocksChar: '모몽가 제작 해금' },
+      { id: 'm_perfect', title: '바삭한 퍼펙트 팝', desc: '왁뿌볼 PERFECT 팝 10회 달성', target: 10, statKey: 'perfectPops', rewardCoin: 150, rewardCandy: 50, unlocksChar: '시사 제작 해금' },
+      { id: 'm_combo',   title: '리듬 타건 마스터', desc: '키캡 리듬 30 콤보 달성', target: 30, statKey: 'maxCombo', rewardCoin: 180, rewardCandy: 60, unlocksChar: '카니 제작 해금' },
+      { id: 'm_coins',   title: '놀이터 코인 부자', desc: '누적 코인 1,000 획득하기', target: 1000, statKey: 'totalCoinsEarned', rewardCoin: 200, rewardCandy: 80, unlocksChar: '랏코 제작 해금' }
+    ];
+
+    const TYPES = ['malangi', 'waxbu', 'keycap'];
+    const TYPE_LABELS = { malangi: '말랑이', waxbu: '왁뿌볼', keycap: '키캡' };
+
+    let gameState = {
+      coins: 80,
+      starCandy: 0,
+      unlocked: ['chiikawa_malangi', 'chiikawa_waxbu', 'chiikawa_keycap'], // 3/24 starter
+      selected: { malangi: 'chiikawa', waxbu: 'chiikawa', keycap: 'chiikawa' },
+      materialType: 'mochi',
+      waxFilling: 'syrup',
+      waxCrispy: true,
+      switchType: 'blue',
+      muted: false,
+      healing: 0,
+      gachaPity: 0, // boosts epic/legendary luck slightly on streak
+      stats: {
+        stretchCm: 0,
+        squishCount: 0,
+        perfectPops: 0,
+        totalPops: 0,
+        maxCombo: 0,
+        totalCoinsEarned: 80
+      },
+      claimedMissions: []
+    };
+
+    let activeTab = 'malangi';
+    let activeBookTab = 'all';
+    let gachaCategory = 'all';
+
+    function getDefaultGameState() {
+      return {
+        coins: 80,
+        starCandy: 0,
+        unlocked: ['chiikawa_malangi', 'chiikawa_waxbu', 'chiikawa_keycap'],
+        selected: { malangi: 'chiikawa', waxbu: 'chiikawa', keycap: 'chiikawa' },
+        materialType: 'mochi',
+        waxFilling: 'syrup',
+        waxCrispy: true,
+        switchType: 'blue',
+        muted: false,
+        healing: 0,
+        gachaPity: 0,
+        stats: {
+          stretchCm: 0,
+          squishCount: 0,
+          perfectPops: 0,
+          totalPops: 0,
+          maxCombo: 0,
+          totalCoinsEarned: 80
+        },
+        claimedMissions: []
+      };
+    }
+
+    function applyLoadedState(parsed) {
+      if (!parsed) return;
+      const defaults = getDefaultGameState();
+      gameState = {
+        ...defaults,
+        ...parsed,
+        unlocked: Array.isArray(parsed.unlocked) ? parsed.unlocked : defaults.unlocked,
+        selected: { ...defaults.selected, ...(parsed.selected || {}) },
+        stats: { ...defaults.stats, ...(parsed.stats || {}) },
+        claimedMissions: Array.isArray(parsed.claimedMissions) ? parsed.claimedMissions : []
+      };
+      SoundFX.muted = !!gameState.muted;
+      updateHUD();
+
+      if (squishyMesh && squishyMat) {
+        applyMalangiChar(gameState.selected.malangi, true);
+        setMaterialType(gameState.materialType, true);
+      }
+      if (waxShellMesh) {
+        applyWaxbuChar(gameState.selected.waxbu, true);
+        setWaxFilling(gameState.waxFilling, true);
+        updateCrispinessUI();
+      }
+      if (keycapGroup) {
+        rebuildKeycaps();
+        setSwitchType(gameState.switchType, true);
+      }
+      if (document.getElementById('book-modal') && !document.getElementById('book-modal').classList.contains('hidden')) {
+        renderBookModalBody();
+      }
+    }
+
+    async function initCloudStorage() {
+      if (!firebaseConfig) {
+        updateSaveStatus('오프라인');
+        return;
+      }
+      try {
+        updateSaveStatus('연결 중...');
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          currentUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          currentUser = cred.user;
+        }
+
+        if (!currentUser) return;
+
+        const saveRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'playgroundState', 'main');
+        const snap = await getDoc(saveRef);
+        if (snap.exists()) {
+          applyLoadedState(snap.data());
+        } else {
+          await setDoc(saveRef, { ...gameState, updatedAt: Date.now() });
+        }
+
+        unsubSaveDoc = onSnapshot(saveRef, (docSnap) => {
+          if (docSnap.exists() && !docSnap.metadata.hasPendingWrites) {
+            applyLoadedState(docSnap.data());
+          }
+          updateSaveStatus('저장됨');
+        }, (err) => {
+          console.error('Sync listener error:', err);
+          updateSaveStatus('동기화 오류');
+        });
+      } catch (e) {
+        console.error('Storage init error:', e);
+        updateSaveStatus('저장 오류');
+      }
+    }
+
+    function updateSaveStatus(label) {
+      const el = document.getElementById('save-status-text');
+      if (el) el.textContent = label;
+    }
+
+    async function persistToCloud(showFeedback = false) {
+      if (!db || !currentUser) return;
+      try {
+        updateSaveStatus('저장 중...');
+        const saveRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'playgroundState', 'main');
+        await setDoc(saveRef, { ...gameState, updatedAt: Date.now() });
+        updateSaveStatus('저장됨');
+        if (showFeedback) {
+          SoundFX.playCoin();
+          showToast('💾 진행 상황이 안전하게 저장되었습니다!', 'success');
+        }
+      } catch (e) {
+        console.error('Save error:', e);
+        updateSaveStatus('저장 실패');
+        if (showFeedback) showToast('저장에 실패했습니다. 다시 시도해주세요.', 'error');
+      }
+    }
+
+    function saveState() {
+      if (saveDebounceTimer) clearTimeout(saveDebounceTimer);
+      updateSaveStatus('저장 대기...');
+      saveDebounceTimer = setTimeout(() => {
+        persistToCloud(false);
+      }, 450);
+    }
+
+    function manualSaveGame() {
+      if (saveDebounceTimer) clearTimeout(saveDebounceTimer);
+      persistToCloud(true);
+    }
+
+    function isUnlocked(charId, type) {
+      return gameState.unlocked.includes(`${charId}_${type}`);
+    }
+
+    function isMissionComplete(missionId) {
+      if (!missionId) return true;
+      const m = MISSIONS.find(x => x.id === missionId);
+      if (!m) return true;
+      return (gameState.stats[m.statKey] || 0) >= m.target;
+    }
+
+    function awardCoins(amount) {
+      gameState.coins += amount;
+      if (amount > 0) gameState.stats.totalCoinsEarned += amount;
+      updateHUD();
+      saveState();
+    }
+
+    /* -----------------------------------------
+       2. Web Audio API ASMR Sound Engine
+       ----------------------------------------- */
+    const SoundFX = {
+      ctx: null,
+      muted: false,
+      stretchOsc: null,
+      stretchGain: null,
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+      },
+
+      startStretch() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx || this.stretchOsc) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const filter = this.ctx.createBiquadFilter();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(165, now);
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(520, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.085, now + 0.08);
+        osc.connect(filter); filter.connect(gain); gain.connect(this.ctx.destination);
+        osc.start(now);
+        this.stretchOsc = osc;
+        this.stretchGain = gain;
+      },
+
+      updateStretch(len) {
+        if (this.muted || !this.stretchOsc || !this.ctx) return;
+        this.stretchOsc.frequency.setTargetAtTime(165 + Math.min(len, 2.5) * 140, this.ctx.currentTime, 0.04);
+      },
+
+      stopStretch(boing = true) {
+        if (this.stretchOsc && this.ctx) {
+          const now = this.ctx.currentTime;
+          this.stretchGain.gain.cancelScheduledValues(now);
+          this.stretchGain.gain.setTargetAtTime(0.0001, now, 0.03);
+          const o = this.stretchOsc;
+          setTimeout(() => { try { o.stop(); } catch (e) {} }, 120);
+          this.stretchOsc = null;
+          this.stretchGain = null;
+        }
+        if (boing) this.playBoing();
+      },
+
+      playBoing() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(430, now + 0.08);
+        osc.frequency.exponentialRampToValueAtTime(250, now + 0.21);
+        osc.frequency.exponentialRampToValueAtTime(340, now + 0.31);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+        osc.connect(gain); gain.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.36);
+      },
+
+      playPoke() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(360, now);
+        osc.frequency.exponentialRampToValueAtTime(190, now + 0.065);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+        osc.connect(gain); gain.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.09);
+      },
+
+      playCrack(stage = 1) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const size = this.ctx.sampleRate * 0.085;
+        const buf = this.ctx.createBuffer(1, size, this.ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < size; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (size * 0.22));
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        const flt = this.ctx.createBiquadFilter();
+        flt.type = 'bandpass';
+        flt.frequency.setValueAtTime(1750 + stage * 550, now);
+        flt.Q.setValueAtTime(2.6, now);
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.42, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+        src.connect(flt); flt.connect(gain); gain.connect(this.ctx.destination);
+        src.start(now);
+      },
+
+      playWaxPop(isPerfect = false) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        this.playCrack(3);
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(isPerfect ? 340 : 270, now);
+        osc.frequency.exponentialRampToValueAtTime(60, now + 0.14);
+        gain.gain.setValueAtTime(0.4, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        osc.connect(gain); gain.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.17);
+
+        [0.05, 0.11, 0.18].forEach((d, idx) => {
+          const b = this.ctx.createOscillator();
+          const bg = this.ctx.createGain();
+          b.type = 'sine';
+          const f = (isPerfect ? 520 : 420) + idx * 145;
+          b.frequency.setValueAtTime(f, now + d);
+          b.frequency.exponentialRampToValueAtTime(f * 1.9, now + d + 0.055);
+          bg.gain.setValueAtTime(0.17, now + d);
+          bg.gain.exponentialRampToValueAtTime(0.001, now + d + 0.065);
+          b.connect(bg); bg.connect(this.ctx.destination);
+          b.start(now + d); b.stop(now + d + 0.07);
+        });
+      },
+
+      // 4 Distinct Mechanical Keyboard Switch Sounds
+      playSwitch(type, pitchIdx = 0) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const pitchMult = 0.94 + pitchIdx * 0.025;
+
+        if (type === 'blue') {
+          // Crisp clicky high snap
+          const size = this.ctx.sampleRate * 0.03;
+          const buf = this.ctx.createBuffer(1, size, this.ctx.sampleRate);
+          const d = buf.getChannelData(0);
+          for (let i = 0; i < size; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (size * 0.18));
+          const n = this.ctx.createBufferSource(); n.buffer = buf;
+          const f = this.ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.setValueAtTime(2400 * pitchMult, now);
+          const g = this.ctx.createGain(); g.gain.setValueAtTime(0.45, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
+          n.connect(f); f.connect(g); g.connect(this.ctx.destination); n.start(now);
+
+          const osc = this.ctx.createOscillator(); const og = this.ctx.createGain();
+          osc.type = 'square'; osc.frequency.setValueAtTime(1400 * pitchMult, now); osc.frequency.exponentialRampToValueAtTime(320, now + 0.025);
+          og.gain.setValueAtTime(0.12, now); og.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+          osc.connect(og); og.connect(this.ctx.destination); osc.start(now); osc.stop(now + 0.032);
+        } else if (type === 'red') {
+          // Smooth deep linear thock
+          const osc = this.ctx.createOscillator(); const og = this.ctx.createGain();
+          osc.type = 'sine'; osc.frequency.setValueAtTime(240 * pitchMult, now); osc.frequency.exponentialRampToValueAtTime(75, now + 0.06);
+          og.gain.setValueAtTime(0.32, now); og.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+          osc.connect(og); og.connect(this.ctx.destination); osc.start(now); osc.stop(now + 0.075);
+        } else if (type === 'brown') {
+          // Subtle tactile bump + soft bottom-out
+          [0, 0.018].forEach((delay, idx) => {
+            const osc = this.ctx.createOscillator(); const og = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime((idx === 0 ? 620 : 280) * pitchMult, now + delay);
+            osc.frequency.exponentialRampToValueAtTime(110, now + delay + 0.035);
+            og.gain.setValueAtTime(idx === 0 ? 0.16 : 0.24, now + delay);
+            og.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.04);
+            osc.connect(og); og.connect(this.ctx.destination); osc.start(now + delay); osc.stop(now + delay + 0.045);
+          });
+        } else {
+          // Creamy marbly ASMR thock (보글축)
+          const osc = this.ctx.createOscillator(); const og = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(420 * pitchMult, now);
+          osc.frequency.exponentialRampToValueAtTime(160, now + 0.045);
+          osc.frequency.exponentialRampToValueAtTime(520 * pitchMult, now + 0.08);
+          og.gain.setValueAtTime(0.28, now); og.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          osc.connect(og); og.connect(this.ctx.destination); osc.start(now); osc.stop(now + 0.095);
+        }
+      },
+
+      playCoin() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        [880, 1318.5].forEach((freq, i) => {
+          const o = this.ctx.createOscillator(); const g = this.ctx.createGain();
+          o.type = 'sine'; o.frequency.setValueAtTime(freq, now + i * 0.07);
+          g.gain.setValueAtTime(0.15, now + i * 0.07); g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.2);
+          o.connect(g); g.connect(this.ctx.destination); o.start(now + i * 0.07); o.stop(now + i * 0.07 + 0.22);
+        });
+      },
+
+      playFanfare() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+          const o = this.ctx.createOscillator(); const g = this.ctx.createGain();
+          o.type = 'triangle'; o.frequency.setValueAtTime(freq, now + i * 0.085);
+          g.gain.setValueAtTime(0.2, now + i * 0.085); g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.085 + 0.28);
+          o.connect(g); g.connect(this.ctx.destination); o.start(now + i * 0.085); o.stop(now + i * 0.085 + 0.3);
+        });
+      }
+    };
+
+    /* -----------------------------------------
+       3. Procedural Canvas Face Texture Generator
+       ----------------------------------------- */
+    const faceTextureCache = {};
+
+    function getCharacterFaceTexture(charId) {
+      if (faceTextureCache[charId]) return faceTextureCache[charId];
+      const char = CHARACTERS.find(c => c.id === charId) || CHARACTERS[0];
+
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+
+      // Base body fill
+      ctx.fillStyle = char.bodyHex;
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Character-specific head patterns
+      if (charId === 'hachiware') {
+        // Steel-blue top hair with V-shaped forehead bangs
+        ctx.fillStyle = '#6C95B5';
+        ctx.fillRect(0, 0, 512, 165);
+        ctx.beginPath();
+        ctx.moveTo(150, 160);
+        ctx.quadraticCurveTo(256, 225, 362, 160);
+        ctx.lineTo(362, 120);
+        ctx.lineTo(150, 120);
+        ctx.closePath();
+        ctx.fill();
+        // White V-notch center
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.moveTo(212, 198);
+        ctx.lineTo(256, 152);
+        ctx.lineTo(300, 198);
+        ctx.closePath();
+        ctx.fill();
+      } else if (charId === 'kurimanju') {
+        // Smooth chestnut-brown cap on top of head
+        ctx.fillStyle = '#8C5D42';
+        ctx.fillRect(0, 0, 512, 175);
+        ctx.beginPath();
+        ctx.ellipse(256, 175, 165, 22, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (charId === 'kani') {
+        // Pastel-pink plush hoodie framing white face
+        ctx.fillStyle = '#F9C6CF';
+        ctx.fillRect(0, 0, 512, 512);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.ellipse(256, 265, 108, 92, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#6D4C41';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        // Two little buttons on pink belly
+        ctx.fillStyle = '#FFFFFF';
+        [385, 415].forEach(by => {
+          ctx.beginPath(); ctx.arc(256, by, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        });
+      }
+
+      // Face center coordinates (u=0.5, v=0.5 -> x=256, y=268)
+      const cx = 256, cy = 268;
+      const lineBrown = '#4A3528';
+
+      // Eyebrows
+      ctx.strokeStyle = lineBrown;
+      ctx.lineCap = 'round';
+      if (charId === 'usagi') {
+        ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.arc(cx - 42, cy - 32, 16, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+        ctx.beginPath(); ctx.arc(cx + 42, cy - 32, 16, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+      } else if (charId === 'shisa') {
+        ctx.fillStyle = '#E89652';
+        ctx.strokeStyle = lineBrown;
+        ctx.lineWidth = 4;
+        [[-44, -0.2], [44, 0.2]].forEach(([ox, rot]) => {
+          ctx.save();
+          ctx.translate(cx + ox, cy - 36);
+          ctx.rotate(rot);
+          ctx.beginPath(); ctx.roundRect(-18, -8, 36, 15, 8); ctx.fill(); ctx.stroke();
+          ctx.restore();
+        });
+      } else if (charId === 'rakko') {
+        // Distinctive star/cross scar mark over viewer's left eye
+        ctx.fillStyle = '#E89D8B';
+        ctx.strokeStyle = lineBrown;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(cx - 46, cy - 42);
+        ctx.lineTo(cx - 38, cy - 26);
+        ctx.lineTo(cx - 24, cy - 24);
+        ctx.lineTo(cx - 36, cy - 15);
+        ctx.lineTo(cx - 32, cy - 2);
+        ctx.lineTo(cx - 45, cy - 12);
+        ctx.lineTo(cx - 58, cy - 8);
+        ctx.lineTo(cx - 50, cy - 20);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      }
+
+      // Sparkling Chibi Eyes
+      [-42, 42].forEach(ox => {
+        ctx.fillStyle = lineBrown;
+        ctx.beginPath();
+        ctx.ellipse(cx + ox, cy - 4, 13, charId === 'momonga' ? 10 : 14, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Big top-left white highlight + tiny bottom-right sparkle
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath(); ctx.arc(cx + ox - 4, cy - 8, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx + ox + 4, cy + 2, 2.3, 0, Math.PI * 2); ctx.fill();
+      });
+
+      // Momonga tiny light-blue nose dot
+      if (charId === 'momonga') {
+        ctx.fillStyle = '#8CC8E8';
+        ctx.beginPath(); ctx.ellipse(cx, cy + 8, 7, 5, 0, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Pink Cheeks with 3 cute diagonal blush lines
+      [-72, 72].forEach(ox => {
+        ctx.fillStyle = 'rgba(255, 148, 174, 0.55)';
+        ctx.beginPath(); ctx.ellipse(cx + ox, cy + 16, 20, 12, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#E06D88';
+        ctx.lineWidth = 2.5;
+        [-8, 0, 8].forEach(lx => {
+          ctx.beginPath();
+          ctx.moveTo(cx + ox + lx - 2, cy + 20);
+          ctx.lineTo(cx + ox + lx + 3, cy + 11);
+          ctx.stroke();
+        });
+      });
+
+      // Cute ω mouth + happy pink tongue
+      ctx.strokeStyle = lineBrown;
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.arc(cx - 9, cy + 18, 9, 0.1 * Math.PI, 0.9 * Math.PI);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx + 9, cy + 18, 9, 0.1 * Math.PI, 0.9 * Math.PI);
+      ctx.stroke();
+
+      // Little open smile tongue
+      ctx.fillStyle = '#FF8FA3';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 29, 7, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 3.2;
+      ctx.stroke();
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.needsUpdate = true;
+      faceTextureCache[charId] = tex;
+      return tex;
+    }
+
+    // Build reusable 3D accessories for both Full Squishy & Mini Character Heads
+    function buildCharAccessories(charId, scale = 1, attachFn) {
+      const char = CHARACTERS.find(c => c.id === charId) || CHARACTERS[0];
+      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.5 });
+      const bodyMat = new THREE.MeshStandardMaterial({ color: char.bodyHex, roughness: 0.5 });
+      const accMat = new THREE.MeshStandardMaterial({ color: char.accentHex, roughness: 0.45 });
+
+      if (charId === 'chiikawa') {
+        const earGeo = new THREE.SphereGeometry(0.24 * scale, 16, 16);
+        [-0.68, 0.68].forEach(x => attachFn(new THREE.Mesh(earGeo, whiteMat), x * scale, 0.98 * scale, 0.05 * scale));
+      } else if (charId === 'hachiware') {
+        const earGeo = new THREE.ConeGeometry(0.32 * scale, 0.54 * scale, 16);
+        [-0.64, 0.64].forEach((x, i) => {
+          const ear = new THREE.Mesh(earGeo, accMat);
+          ear.rotation.z = i === 0 ? 0.34 : -0.34;
+          attachFn(ear, x * scale, 1.04 * scale, 0.06 * scale);
+        });
+        const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.08 * scale, 0.08 * scale, 0.55 * scale, 10), accMat);
+        tail.rotation.x = 0.7;
+        attachFn(tail, 0.42 * scale, -0.58 * scale, -1.08 * scale);
+      } else if (charId === 'usagi') {
+        const outerGeo = new THREE.SphereGeometry(0.2 * scale, 16, 16);
+        outerGeo.scale(0.85, 2.6, 0.6);
+        const innerGeo = new THREE.SphereGeometry(0.12 * scale, 12, 12);
+        innerGeo.scale(0.8, 2.2, 0.4);
+        [-0.36, 0.36].forEach((x, i) => {
+          const g = new THREE.Group();
+          g.add(new THREE.Mesh(outerGeo, bodyMat));
+          const inner = new THREE.Mesh(innerGeo, accMat);
+          inner.position.z = 0.08 * scale;
+          g.add(inner);
+          g.rotation.z = i === 0 ? 0.08 : -0.08;
+          attachFn(g, x * scale, 1.42 * scale, 0.04 * scale);
+        });
+      } else if (charId === 'kurimanju') {
+        const earGeo = new THREE.SphereGeometry(0.18 * scale, 14, 14);
+        [-0.72, 0.72].forEach(x => attachFn(new THREE.Mesh(earGeo, bodyMat), x * scale, 0.94 * scale, 0.04 * scale));
+      } else if (charId === 'momonga') {
+        const earGeo = new THREE.SphereGeometry(0.26 * scale, 16, 16);
+        earGeo.scale(0.95, 1.15, 0.55);
+        [-0.68, 0.68].forEach((x, i) => {
+          const g = new THREE.Group();
+          g.add(new THREE.Mesh(earGeo, whiteMat));
+          const inn = new THREE.Mesh(new THREE.SphereGeometry(0.15 * scale, 12, 12), accMat);
+          inn.position.z = 0.08 * scale;
+          g.add(inn);
+          g.rotation.z = i === 0 ? 0.28 : -0.28;
+          attachFn(g, x * scale, 0.98 * scale, 0.06 * scale);
+        });
+        // Big fluffy sky-blue curled squirrel tail
+        const tailGroup = new THREE.Group();
+        [[0, -0.35, -1.05, 0.48], [0.18, 0.1, -1.25, 0.54], [0.22, 0.6, -1.18, 0.46]].forEach(([tx, ty, tz, r]) => {
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(r * scale, 14, 14), accMat);
+          puff.position.set(tx * scale, ty * scale, tz * scale);
+          tailGroup.add(puff);
+        });
+        attachFn(tailGroup, 0, 0, 0);
+      } else if (charId === 'shisa') {
+        // Fluffy warm orange-ochre lion mane spheres framing the head
+        const maneGeo = new THREE.SphereGeometry(0.32 * scale, 14, 14);
+        for (let i = 0; i < 10; i++) {
+          const ang = (i / 10) * Math.PI * 2;
+          const mx = Math.cos(ang) * 1.12 * scale;
+          const my = Math.sin(ang) * 0.95 * scale;
+          attachFn(new THREE.Mesh(maneGeo, accMat), mx, my, -0.18 * scale);
+        }
+        const earGeo = new THREE.SphereGeometry(0.2 * scale, 12, 12);
+        [-0.74, 0.74].forEach(x => attachFn(new THREE.Mesh(earGeo, bodyMat), x * scale, 0.92 * scale, 0.1 * scale));
+      } else if (charId === 'kani') {
+        // Two large round pink plush hoodie ears
+        const earGeo = new THREE.SphereGeometry(0.36 * scale, 18, 18);
+        [-0.72, 0.72].forEach(x => attachFn(new THREE.Mesh(earGeo, accMat), x * scale, 1.04 * scale, 0.05 * scale));
+      } else if (charId === 'rakko') {
+        // Crisp white scarf wrapped around neck + trailing knot
+        const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.95 * scale, 0.16 * scale, 12, 28), whiteMat);
+        scarf.rotation.x = Math.PI / 2;
+        attachFn(scarf, 0, -0.56 * scale, 0);
+        const knot = new THREE.Mesh(new THREE.BoxGeometry(0.26 * scale, 0.46 * scale, 0.14 * scale), whiteMat);
+        knot.rotation.z = -0.35;
+        attachFn(knot, 0.92 * scale, -0.7 * scale, 0.25 * scale);
+      }
+    }
+
+    function createMiniCharacterMesh(charId, scale = 0.42) {
+      const group = new THREE.Group();
+      const geo = new THREE.SphereGeometry(1.1 * scale, 24, 20);
+      geo.rotateY(-Math.PI / 2);
+      const mat = new THREE.MeshStandardMaterial({ map: getCharacterFaceTexture(charId), roughness: 0.45 });
+      const head = new THREE.Mesh(geo, mat);
+      head.castShadow = true;
+      group.add(head);
+      buildCharAccessories(charId, scale * 0.95, (mesh, x, y, z) => {
+        mesh.position.set(x, y, z);
+        group.add(mesh);
+      });
+      return group;
+    }
+
+    /* -----------------------------------------
+       4. Three.js Shared Scene & Camera Orbit
+       ----------------------------------------- */
+    let scene, camera, renderer, raycaster;
+    let malangiGroup, waxbuGroup, keycapGroup;
+    let floorMesh, floorRing;
+
+    const orbit = {
+      theta: 0, phi: Math.PI * 0.42, radius: 6.4,
+      targetTheta: 0, targetPhi: Math.PI * 0.42, targetRadius: 6.4
+    };
+    let isOrbiting = false;
+    let lastPointer = { x: 0, y: 0 };
+
+    function initThree() {
+      const container = document.getElementById('canvas-container');
+      scene = new THREE.Scene();
+
+      camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+      updateCameraPosition(true);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      raycaster = new THREE.Raycaster();
+
+      // Studio Pastel Lighting
+      const hemi = new THREE.HemisphereLight(0xFFFFFF, 0xFFE3EC, 1.0);
+      hemi.position.set(0, 10, 0);
+      scene.add(hemi);
+
+      const dir = new THREE.DirectionalLight(0xFFFDF8, 0.85);
+      dir.position.set(4, 9, 6);
+      dir.castShadow = true;
+      dir.shadow.mapSize.width = 1024;
+      dir.shadow.mapSize.height = 1024;
+      dir.shadow.bias = -0.001;
+      scene.add(dir);
+
+      const rim = new THREE.PointLight(0xD0ECFF, 0.55, 18);
+      rim.position.set(-5, 3, -4);
+      scene.add(rim);
+
+      // Floor Shadow
+      floorMesh = new THREE.Mesh(new THREE.CircleGeometry(5.2, 48), new THREE.ShadowMaterial({ opacity: 0.13 }));
+      floorMesh.rotation.x = -Math.PI / 2;
+      floorMesh.position.y = -1.14;
+      floorMesh.receiveShadow = true;
+      scene.add(floorMesh);
+
+      floorRing = new THREE.Mesh(
+        new THREE.RingGeometry(1.78, 1.92, 48),
+        new THREE.MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.65, side: THREE.DoubleSide })
+      );
+      floorRing.rotation.x = -Math.PI / 2;
+      floorRing.position.y = -1.13;
+      scene.add(floorRing);
+
+      // 3 Tab Groups
+      malangiGroup = new THREE.Group();
+      waxbuGroup = new THREE.Group();
+      keycapGroup = new THREE.Group();
+      waxbuGroup.visible = false;
+      keycapGroup.visible = false;
+      scene.add(malangiGroup, waxbuGroup, keycapGroup);
+
+      initMalangiScene();
+      initWaxbuScene();
+      initKeycapScene();
+
+      window.addEventListener('resize', onWindowResize);
+      const dom = renderer.domElement;
+      dom.addEventListener('pointerdown', onPointerDown);
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', onPointerUp);
+      window.addEventListener('pointercancel', onPointerUp);
+      dom.addEventListener('wheel', onWheel, { passive: false });
+      window.addEventListener('keydown', onPhysicalKeyDown);
+    }
+
+    function updateCameraPosition(instant) {
+      const t = instant ? orbit.targetTheta : orbit.theta;
+      const p = instant ? orbit.targetPhi : orbit.phi;
+      let r = instant ? orbit.targetRadius : orbit.radius;
+      const aspect = window.innerWidth / window.innerHeight;
+      if (activeTab === 'keycap' && aspect < 0.85) {
+        r *= Math.min(1.85, 0.85 / Math.max(0.42, aspect));
+      }
+      camera.position.x = r * Math.sin(p) * Math.sin(t);
+      camera.position.y = r * Math.cos(p) + 0.08;
+      camera.position.z = r * Math.sin(p) * Math.cos(t);
+      camera.lookAt(0, 0.05, 0);
+    }
+
+    function onWindowResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      updateCameraPosition(true);
+    }
+
+    /* -----------------------------------------
+       5. TAB 1: 3D Malangi Soft-Body Physics
+       ----------------------------------------- */
+    let squishyMesh, squishyGeo, squishyMat, sparklePoints = null, featureGroup = null;
+    let vertexCount = 0, restPos, currPos, vel, grabWeights, attachedFeatures = [];
+    let springK = 140, dampingC = 7.5, grabRadius = 1.15, maxStretch = 2.4;
+    let interactionMode = 'stretch', isDraggingSquishy = false;
+    let dragPlane = new THREE.Plane(), grabStartWorld = new THREE.Vector3(), dragCurrentWorld = new THREE.Vector3(), dragDelta = new THREE.Vector3();
+    let lastStretchTrack = 0, lastHealingCooldown = 0;
+
+    function initMalangiScene() {
+      squishyGeo = new THREE.SphereGeometry(1.32, 36, 28);
+      squishyGeo.rotateY(-Math.PI / 2); // align u=0.5 squarely to +Z
+      const posAttr = squishyGeo.attributes.position;
+      vertexCount = posAttr.count;
+
+      restPos = new Float32Array(vertexCount * 3);
+      currPos = new Float32Array(vertexCount * 3);
+      vel = new Float32Array(vertexCount * 3);
+      grabWeights = new Float32Array(vertexCount);
+
+      for (let i = 0; i < vertexCount; i++) {
+        let x = posAttr.getX(i), y = posAttr.getY(i), z = posAttr.getZ(i);
+        y *= 0.86;
+        if (y < -0.62) y = -0.62 + (y + 0.62) * 0.55;
+        const bulge = 1 + Math.max(0, -y) * 0.12;
+        x *= bulge; z *= bulge;
+        restPos[i * 3] = x; restPos[i * 3 + 1] = y; restPos[i * 3 + 2] = z;
+        currPos[i * 3] = x; currPos[i * 3 + 1] = y; currPos[i * 3 + 2] = z;
+        posAttr.setXYZ(i, x, y, z);
+      }
+      squishyGeo.computeVertexNormals();
+
+      squishyMat = new THREE.MeshStandardMaterial({ map: getCharacterFaceTexture('chiikawa'), roughness: 0.55, metalness: 0.02 });
+      squishyMesh = new THREE.Mesh(squishyGeo, squishyMat);
+      squishyMesh.castShadow = true;
+      squishyMesh.receiveShadow = true;
+      malangiGroup.add(squishyMesh);
+
+      featureGroup = new THREE.Group();
+      malangiGroup.add(featureGroup);
+
+      applyMalangiChar(gameState.selected.malangi);
+      setMaterialType(gameState.materialType, true);
+      updateSoftness(7);
+    }
+
+    function findNearestVertex(x, y, z) {
+      let bestIdx = 0, bestDist = Infinity;
+      for (let i = 0; i < vertexCount; i++) {
+        const dx = restPos[i * 3] - x, dy = restPos[i * 3 + 1] - y, dz = restPos[i * 3 + 2] - z;
+        const d = dx * dx + dy * dy + dz * dz;
+        if (d < bestDist) { bestDist = d; bestIdx = i; }
+      }
+      return bestIdx;
+    }
+
+    function applyMalangiChar(charId, silent = false) {
+      gameState.selected.malangi = charId;
+      if (!silent) saveState();
+      updateHUD();
+
+      squishyMat.map = getCharacterFaceTexture(charId);
+      squishyMat.needsUpdate = true;
+
+      while (featureGroup.children.length > 0) featureGroup.remove(featureGroup.children[0]);
+      attachedFeatures = [];
+
+      buildCharAccessories(charId, 1.0, (mesh, x, y, z) => {
+        mesh.position.set(x, y, z);
+        featureGroup.add(mesh);
+        attachedFeatures.push({ mesh, vIdx: findNearestVertex(x, y, z), basePos: new THREE.Vector3(x, y, z) });
+      });
+
+      triggerJiggle(true);
+    }
+
+    function setMaterialType(type, silent = false) {
+      gameState.materialType = type;
+      if (!silent) saveState();
+      ['mochi', 'jelly', 'glitter'].forEach(t => {
+        document.getElementById(`mat-${t}`).className = t === type
+          ? 'btn-cute px-2.5 py-1.5 rounded-xl text-xs md:text-sm font-jua bg-pink-500 text-white'
+          : 'btn-cute px-2.5 py-1.5 rounded-xl text-xs md:text-sm font-jua bg-white/80 text-slate-600';
+      });
+      const tex = getCharacterFaceTexture(gameState.selected.malangi);
+      if (type === 'mochi') {
+        squishyMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.56, metalness: 0.02 });
+      } else if (type === 'jelly') {
+        squishyMat = new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.08, transparent: true, opacity: 0.84, clearcoat: 1.0 });
+      } else {
+        squishyMat = new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.2, metalness: 0.25, clearcoat: 1.0, emissive: 0x332233, emissiveIntensity: 0.12 });
+      }
+      squishyMesh.material = squishyMat;
+
+      if (type === 'glitter' && !sparklePoints) {
+        const geo = new THREE.BufferGeometry();
+        const pos = new Float32Array(42 * 3);
+        for (let i = 0; i < 42; i++) {
+          const r = 1.65 + Math.random() * 1.0, th = Math.random() * Math.PI * 2, ph = Math.random() * Math.PI;
+          pos[i * 3] = r * Math.sin(ph) * Math.cos(th);
+          pos[i * 3 + 1] = r * Math.cos(ph);
+          pos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
+        }
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        sparklePoints = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xFFFFFF, size: 0.12, transparent: true, opacity: 0.85 }));
+        malangiGroup.add(sparklePoints);
+      } else if (type !== 'glitter' && sparklePoints) {
+        malangiGroup.remove(sparklePoints);
+        sparklePoints = null;
+      }
+      if (!silent) SoundFX.playPoke();
+    }
+
+    function updateSoftness(val) {
+      const v = Number(val);
+      springK = 220 - v * 12;
+      dampingC = 11.5 - v * 0.55;
+      grabRadius = 0.78 + v * 0.075;
+      maxStretch = 1.45 + v * 0.17;
+    }
+
+    function triggerJiggle(silent = false) {
+      if (!silent) {
+        SoundFX.playBoing();
+        addHealingProgress(window.innerWidth / 2, window.innerHeight / 2, 7, 12);
+      }
+      for (let i = 0; i < vertexCount; i++) {
+        const yF = (restPos[i * 3 + 1] + 1.1) * 0.55;
+        vel[i * 3] += (Math.random() - 0.5) * 7 + Math.sin(restPos[i * 3 + 1] * 3) * 3.8;
+        vel[i * 3 + 1] += 7.2 * yF + (Math.random() - 0.5) * 3.5;
+        vel[i * 3 + 2] += (Math.random() - 0.5) * 7;
+      }
+    }
+
+    function addHealingProgress(x, y, healAmount, stretchCmAdd = 0) {
+      if (stretchCmAdd > 0) gameState.stats.stretchCm += Math.round(stretchCmAdd);
+      gameState.stats.squishCount++;
+      gameState.healing += healAmount;
+      spawnFloatingFX(x, y, ['💖', '✨', '🫧', '⭐'][Math.floor(Math.random() * 4)]);
+
+      const now = performance.now();
+      if (gameState.healing >= 100) {
+        gameState.healing = 0;
+        if (now - lastHealingCooldown > 1200) {
+          lastHealingCooldown = now;
+          const reward = 8 + Math.floor(Math.random() * 5); // 8~12 coins (challenging pace)
+          awardCoins(reward);
+          SoundFX.playCoin();
+          showToast(`💖 힐링 완료! +${reward} 🪙`, 'success');
+        }
+      } else {
+        updateHUD();
+        saveState();
+      }
+    }
+
+    function updateMalangiPhysics(dt) {
+      const posAttr = squishyGeo.attributes.position;
+      const stretchLen = isDraggingSquishy ? dragDelta.length() : 0;
+
+      for (let i = 0; i < vertexCount; i++) {
+        const ix = i * 3, iy = ix + 1, iz = ix + 2;
+        let tx = restPos[ix], ty = restPos[iy], tz = restPos[iz];
+        if (isDraggingSquishy) {
+          const w = grabWeights[i];
+          tx += dragDelta.x * w; ty += dragDelta.y * w; tz += dragDelta.z * w;
+          if (stretchLen > 0.2) {
+            const sq = 1 - Math.min(0.18, stretchLen * 0.06) * (1 - w);
+            tx *= sq; tz *= sq;
+          }
+        }
+        vel[ix] += ((tx - currPos[ix]) * springK - vel[ix] * dampingC) * dt;
+        vel[iy] += ((ty - currPos[iy]) * springK - vel[iy] * dampingC) * dt;
+        vel[iz] += ((tz - currPos[iz]) * springK - vel[iz] * dampingC) * dt;
+        currPos[ix] += vel[ix] * dt; currPos[iy] += vel[iy] * dt; currPos[iz] += vel[iz] * dt;
+        if (currPos[iy] < -1.1) { currPos[iy] = -1.1; if (vel[iy] < 0) vel[iy] *= -0.35; }
+        posAttr.setXYZ(i, currPos[ix], currPos[iy], currPos[iz]);
+      }
+      posAttr.needsUpdate = true;
+      squishyGeo.computeVertexNormals();
+
+      for (let i = 0; i < attachedFeatures.length; i++) {
+        const f = attachedFeatures[i];
+        const v3 = f.vIdx * 3;
+        f.mesh.position.set(
+          f.basePos.x + (currPos[v3] - restPos[v3]),
+          f.basePos.y + (currPos[v3 + 1] - restPos[v3 + 1]),
+          f.basePos.z + (currPos[v3 + 2] - restPos[v3 + 2])
+        );
+      }
+      if (sparklePoints) sparklePoints.rotation.y += dt * 0.35;
+    }
+
+    /* -----------------------------------------
+       6. TAB 2: 3D Waxbu Ball (왁뿌볼)
+       ----------------------------------------- */
+    const WAX_STAGES = [
+      { stage: 1, label: '🫧 1단계', zoneStart: 28, zoneWidth: 44, speed: 46 }, // 매우 넓음
+      { stage: 2, label: '✨ 2단계', zoneStart: 33, zoneWidth: 34, speed: 46 }, // 넓음
+      { stage: 3, label: '⚡ 3단계', zoneStart: 38, zoneWidth: 24, speed: 46 }, // 보통
+      { stage: 4, label: '🔥 4단계', zoneStart: 42, zoneWidth: 16, speed: 46 }, // 좁음
+      { stage: 5, label: '👑 5단계', zoneStart: 45, zoneWidth: 10, speed: 46 }  // 매우 좁음 (최고 점수)
+    ];
+
+    let waxIntactGroup, waxShellMesh, waxMiniCharHolder, waxFillingGroup, waxCrackGroup, waxBurstGroup;
+    let waxState = {
+      popped: false,
+      stageIdx: 0,
+      cursorPos: 0,
+      cursorDir: 1,
+      hits: 0,
+      perfectHits: 0,
+      crackStage: 0,
+      scaleAnim: 1,
+      floatingBeads: [],
+      burstParticles: []
+    };
+
+    function initWaxbuScene() {
+      waxIntactGroup = new THREE.Group();
+      waxBurstGroup = new THREE.Group();
+      waxbuGroup.add(waxIntactGroup, waxBurstGroup);
+
+      const shellGeo = new THREE.SphereGeometry(1.3, 36, 32);
+      const shellMat = new THREE.MeshPhysicalMaterial({
+        color: 0xFFD6E0, roughness: 0.14, metalness: 0.02, transparent: true, opacity: 0.62, clearcoat: 1.0
+      });
+      waxShellMesh = new THREE.Mesh(shellGeo, shellMat);
+      waxShellMesh.castShadow = true;
+      waxIntactGroup.add(waxShellMesh);
+
+      waxMiniCharHolder = new THREE.Group();
+      waxbuGroup.add(waxMiniCharHolder);
+
+      waxFillingGroup = new THREE.Group();
+      waxIntactGroup.add(waxFillingGroup);
+
+      waxCrackGroup = new THREE.Group();
+      waxIntactGroup.add(waxCrackGroup);
+      buildCrackLines();
+
+      applyWaxbuChar(gameState.selected.waxbu, true);
+      setWaxFilling(gameState.waxFilling, true);
+      updateCrispinessUI();
+      updateWaxStageUI();
+    }
+
+    function buildCrackLines() {
+      while (waxCrackGroup.children.length > 0) waxCrackGroup.remove(waxCrackGroup.children[0]);
+      const mat = new THREE.LineBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.95 });
+      const R = 1.315;
+      for (let stage = 1; stage <= 3; stage++) {
+        const sg = new THREE.Group();
+        sg.visible = false;
+        const count = 4 + stage * 2;
+        for (let b = 0; b < count; b++) {
+          const pts = [];
+          let th = (b / count) * Math.PI * 2 + stage * 0.7;
+          let ph = Math.PI * 0.28 + Math.random() * Math.PI * 0.44;
+          for (let s = 0; s < 6; s++) {
+            pts.push(new THREE.Vector3(R * Math.sin(ph) * Math.cos(th), R * Math.cos(ph), R * Math.sin(ph) * Math.sin(th)));
+            th += (Math.random() - 0.5) * 0.35;
+            ph += (Math.random() - 0.5) * 0.35;
+          }
+          sg.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), mat));
+        }
+        waxCrackGroup.add(sg);
+      }
+    }
+
+    function applyWaxbuChar(charId, silent = false) {
+      const char = CHARACTERS.find(c => c.id === charId) || CHARACTERS[0];
+      gameState.selected.waxbu = char.id;
+      if (!silent) saveState();
+      updateHUD();
+
+      waxShellMesh.material.color.setHex(char.waxHex);
+      while (waxMiniCharHolder.children.length > 0) waxMiniCharHolder.remove(waxMiniCharHolder.children[0]);
+      waxMiniCharHolder.add(createMiniCharacterMesh(char.id, 0.48));
+      rebuildWaxFillings();
+      if (!silent) {
+        if (waxState.popped) spawnFreshWaxbu();
+        else SoundFX.playPoke();
+      }
+    }
+
+    function setWaxFilling(fillType, silent = false) {
+      gameState.waxFilling = fillType;
+      if (!silent) saveState();
+      ['syrup', 'pearl', 'star', 'heart'].forEach(t => {
+        document.getElementById(`fill-${t}`).className = t === fillType
+          ? 'btn-cute px-2.5 py-1.5 rounded-xl text-xs md:text-sm font-jua bg-sky-500 text-white'
+          : 'btn-cute px-2.5 py-1.5 rounded-xl text-xs md:text-sm font-jua bg-white/80 text-slate-600';
+      });
+      rebuildWaxFillings();
+      if (!silent) SoundFX.playPoke();
+    }
+
+    function rebuildWaxFillings() {
+      while (waxFillingGroup.children.length > 0) waxFillingGroup.remove(waxFillingGroup.children[0]);
+      waxState.floatingBeads = [];
+      const char = CHARACTERS.find(c => c.id === gameState.selected.waxbu) || CHARACTERS[0];
+      const geo = gameState.waxFilling === 'star' ? new THREE.OctahedronGeometry(0.11, 0)
+        : gameState.waxFilling === 'heart' ? new THREE.DodecahedronGeometry(0.11, 0)
+        : new THREE.SphereGeometry(gameState.waxFilling === 'pearl' ? 0.1 : 0.08, 10, 10);
+      const mat = new THREE.MeshStandardMaterial({ color: char.coreHex, roughness: 0.15, metalness: 0.2 });
+
+      for (let i = 0; i < 16; i++) {
+        const m = new THREE.Mesh(geo, mat);
+        const r = 0.65 + Math.random() * 0.42, th = Math.random() * Math.PI * 2, ph = Math.random() * Math.PI;
+        const bx = r * Math.sin(ph) * Math.cos(th), by = r * Math.cos(ph), bz = r * Math.sin(ph) * Math.sin(th);
+        m.position.set(bx, by, bz);
+        waxFillingGroup.add(m);
+        waxState.floatingBeads.push({ mesh: m, base: new THREE.Vector3(bx, by, bz), phase: Math.random() * 6, speed: 1.6 + Math.random() * 1.4 });
+      }
+    }
+
+    function toggleWaxCrispiness() {
+      gameState.waxCrispy = !gameState.waxCrispy;
+      saveState();
+      updateCrispinessUI();
+      SoundFX.playCrack(1);
+    }
+
+    function updateCrispinessUI() {
+      const btn = document.getElementById('btn-crispiness');
+      btn.textContent = gameState.waxCrispy ? '🧊 바삭 (+20%🪙)' : '🫧 얇은 왁스';
+      waxShellMesh.material.opacity = gameState.waxCrispy ? 0.66 : 0.48;
+    }
+
+    function updateWaxStageUI() {
+      const cfg = WAX_STAGES[Math.min(waxState.stageIdx, WAX_STAGES.length - 1)];
+      const zoneEl = document.getElementById('wax-target-zone');
+      if (zoneEl) {
+        zoneEl.style.left = `${cfg.zoneStart}%`;
+        zoneEl.style.width = `${cfg.zoneWidth}%`;
+      }
+      const btn = document.getElementById('btn-wax-pop');
+      if (btn) {
+        btn.innerHTML = waxState.popped
+          ? '<span>🫧</span><span>새 왁뿌볼 꺼내기</span>'
+          : `<span>🎯</span><span>${cfg.stage}단계 멈춤! (STOP)</span>`;
+      }
+      updateHUD();
+    }
+
+    function triggerWaxStopAction(cx, cy) {
+      if (waxState.popped) {
+        spawnFreshWaxbu();
+        return;
+      }
+
+      const fxX = cx || window.innerWidth / 2;
+      const fxY = cy || window.innerHeight / 2;
+      const cfg = WAX_STAGES[waxState.stageIdx];
+      const pos = waxState.cursorPos;
+      const zoneEnd = cfg.zoneStart + cfg.zoneWidth;
+      const zoneCenter = cfg.zoneStart + cfg.zoneWidth * 0.5;
+      const distFromCenter = Math.abs(pos - zoneCenter);
+
+      const isHit = pos >= cfg.zoneStart && pos <= zoneEnd;
+      const isCenterBullseye = isHit && distFromCenter <= cfg.zoneWidth * 0.25;
+
+      if (isHit) {
+        waxState.hits++;
+        if (isCenterBullseye) waxState.perfectHits++;
+
+        const nextCrack = Math.min(3, Math.ceil(((waxState.stageIdx + 1) / WAX_STAGES.length) * 3));
+        waxState.crackStage = nextCrack;
+        for (let i = 0; i < waxCrackGroup.children.length; i++) {
+          waxCrackGroup.children[i].visible = i < nextCrack;
+        }
+        SoundFX.playCrack(nextCrack);
+        spawnFloatingFX(fxX, fxY, isCenterBullseye ? `🌟 ${cfg.stage}단계 BULLSEYE!` : `✨ ${cfg.stage}단계 STOP 성공!`);
+
+        if (waxState.stageIdx < WAX_STAGES.length - 1) {
+          waxState.stageIdx++;
+          waxState.cursorPos = Math.random() < 0.5 ? 0 : 100;
+          waxState.cursorDir = waxState.cursorPos === 0 ? 1 : -1;
+          updateWaxStageUI();
+          showToast(`🎯 ${cfg.stage}단계 성공! 다음 노란 구간이 더 좁아집니다!`, 'info');
+        } else {
+          // Cleared all 5 stages!
+          const isAllPerfect = waxState.perfectHits >= 3;
+          popWaxbuBall(fxX, fxY, isAllPerfect, waxState.hits, waxState.perfectHits);
+        }
+      } else {
+        // Missed the target zone -> pops early with lower score!
+        spawnFloatingFX(fxX, fxY, '💦 빗나감! 조기 팝');
+        popWaxbuBall(fxX, fxY, false, waxState.hits, waxState.perfectHits, true);
+      }
+    }
+
+    function popWaxbuBall(x, y, isPerfect, hits = 0, perfectHits = 0, missed = false) {
+      if (waxState.popped) return;
+      waxState.popped = true;
+      waxIntactGroup.visible = false;
+
+      SoundFX.playWaxPop(isPerfect);
+      if (!missed) {
+        spawnFloatingFX(x, y, isPerfect ? '👑 5단계 PERFECT!' : '💥 5단계 클리어 팝!');
+      }
+
+      gameState.stats.totalPops++;
+      if (isPerfect) gameState.stats.perfectPops++;
+
+      // Score & Coin calculation based on 5-stage stops & bullseye accuracy
+      let baseReward = missed ? (5 + hits * 4) : (32 + perfectHits * 6 + (isPerfect ? 14 : 0));
+      if (gameState.waxCrispy) baseReward = Math.round(baseReward * 1.2);
+      awardCoins(baseReward);
+      updateWaxStageUI();
+
+      if (missed) {
+        showToast(`💦 구간 이탈! (${hits}/5단계 성공) +${baseReward} 🪙`, 'error');
+      } else if (isPerfect) {
+        showToast(`👑 5단계 PERFECT 멈춤! +${baseReward} 🪙`, 'success');
+      } else {
+        showToast(`🎉 5단계 모두 성공! +${baseReward} 🪙`, 'success');
+      }
+
+      while (waxBurstGroup.children.length > 0) waxBurstGroup.remove(waxBurstGroup.children[0]);
+      waxState.burstParticles = [];
+      const char = CHARACTERS.find(c => c.id === gameState.selected.waxbu) || CHARACTERS[0];
+
+      const shardGeo = new THREE.TetrahedronGeometry(0.28, 0); shardGeo.scale(1.2, 0.3, 1.1);
+      const shardMat = new THREE.MeshPhysicalMaterial({ color: char.waxHex, roughness: 0.16, transparent: true, opacity: 0.85, clearcoat: 1.0 });
+      for (let i = 0; i < 18; i++) {
+        const m = new THREE.Mesh(shardGeo, shardMat);
+        const d = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.8 + 0.1, Math.random() - 0.5).normalize();
+        m.position.copy(d).multiplyScalar(0.75);
+        waxBurstGroup.add(m);
+        const sp = 3.6 + Math.random() * 3.8;
+        waxState.burstParticles.push({ mesh: m, vx: d.x * sp, vy: d.y * sp + 2.2, vz: d.z * sp, rx: (Math.random() - 0.5) * 12, ry: (Math.random() - 0.5) * 12, rz: (Math.random() - 0.5) * 12, radius: 0.16 });
+      }
+
+      const dropGeo = new THREE.SphereGeometry(0.13, 10, 10);
+      const dropMat = new THREE.MeshPhysicalMaterial({ color: char.coreHex, roughness: 0.1, clearcoat: 1.0 });
+      for (let i = 0; i < 28; i++) {
+        const m = new THREE.Mesh(dropGeo, dropMat);
+        const s = 0.65 + Math.random() * 0.7; m.scale.setScalar(s);
+        const d = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.9, Math.random() - 0.5).normalize();
+        m.position.copy(d).multiplyScalar(0.4);
+        waxBurstGroup.add(m);
+        const sp = 2.2 + Math.random() * 4.2;
+        waxState.burstParticles.push({ mesh: m, vx: d.x * sp, vy: d.y * sp + 1.8, vz: d.z * sp, rx: 0, ry: 0, rz: 0, radius: 0.12 * s });
+      }
+    }
+
+    function spawnFreshWaxbu() {
+      SoundFX.playBoing();
+      waxState.popped = false;
+      waxState.stageIdx = 0;
+      waxState.cursorPos = 0;
+      waxState.cursorDir = 1;
+      waxState.hits = 0;
+      waxState.perfectHits = 0;
+      waxState.crackStage = 0;
+      waxState.scaleAnim = 0.1;
+      waxIntactGroup.visible = true;
+      for (let i = 0; i < waxCrackGroup.children.length; i++) waxCrackGroup.children[i].visible = false;
+      while (waxBurstGroup.children.length > 0) waxBurstGroup.remove(waxBurstGroup.children[0]);
+      waxState.burstParticles = [];
+      updateWaxStageUI();
+    }
+
+    function updateWaxbuPhysics(dt, elapsed) {
+      waxMiniCharHolder.position.y = Math.sin(elapsed * 2.5) * 0.08;
+      waxMiniCharHolder.rotation.y = Math.sin(elapsed * 1.1) * 0.35;
+
+      if (!waxState.popped) {
+        if (waxState.scaleAnim < 1) waxState.scaleAnim = Math.min(1, waxState.scaleAnim + dt * 5.5);
+
+        // Oscillate gauge needle back and forth across 0..100
+        const cfg = WAX_STAGES[waxState.stageIdx];
+        const speedMult = gameState.waxCrispy ? 1.15 : 0.9;
+        waxState.cursorPos += waxState.cursorDir * cfg.speed * speedMult * dt;
+        if (waxState.cursorPos >= 100) {
+          waxState.cursorPos = 100;
+          waxState.cursorDir = -1;
+        } else if (waxState.cursorPos <= 0) {
+          waxState.cursorPos = 0;
+          waxState.cursorDir = 1;
+        }
+        updateHUD();
+
+        const stageSquish = waxState.stageIdx * 0.08;
+        waxIntactGroup.scale.set(
+          waxState.scaleAnim * (1 + stageSquish),
+          waxState.scaleAnim * (1 - stageSquish * 1.1),
+          waxState.scaleAnim * (1 + stageSquish)
+        );
+        if (waxState.stageIdx >= 2) {
+          const sh = 0.025;
+          waxIntactGroup.position.set((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh);
+        } else {
+          waxIntactGroup.position.set(0, Math.sin(elapsed * 2) * 0.03, 0);
+        }
+        waxState.floatingBeads.forEach(b => {
+          b.mesh.position.y = b.base.y + Math.sin(elapsed * b.speed + b.phase) * 0.06;
+          b.mesh.rotation.y += dt * 1.1;
+        });
+      } else {
+        const floorY = -1.12;
+        waxState.burstParticles.forEach(p => {
+          p.vy -= 14.5 * dt;
+          p.mesh.position.x += p.vx * dt; p.mesh.position.y += p.vy * dt; p.mesh.position.z += p.vz * dt;
+          p.mesh.rotation.x += p.rx * dt; p.mesh.rotation.y += p.ry * dt; p.mesh.rotation.z += p.rz * dt;
+          if (p.mesh.position.y < floorY + p.radius) {
+            p.mesh.position.y = floorY + p.radius;
+            p.vy *= -0.4; p.vx *= 0.84; p.vz *= 0.84;
+          }
+        });
+      }
+    }
+
+    /* -----------------------------------------
+       7. TAB 3: 3D Artisan Mechanical Keycaps
+       ----------------------------------------- */
+    let keycapItems = [];
+    let keycapBoardBase, keycapSingleView = false;
+    let rhythmActive = false, rhythmTargetIdx = -1, rhythmTimer = 0, currentCombo = 0;
+
+    function initKeycapScene() {
+      const pad = new THREE.Mesh(
+        new THREE.BoxGeometry(5.6, 0.12, 3.2),
+        new THREE.MeshStandardMaterial({ color: 0xFFE6EE, roughness: 0.7 })
+      );
+      pad.position.y = -0.82;
+      pad.receiveShadow = true;
+      keycapGroup.add(pad);
+
+      keycapBoardBase = new THREE.Mesh(
+        new THREE.BoxGeometry(4.7, 0.34, 2.45),
+        new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.3 })
+      );
+      keycapBoardBase.position.y = -0.62;
+      keycapBoardBase.castShadow = true;
+      keycapBoardBase.receiveShadow = true;
+      keycapGroup.add(keycapBoardBase);
+
+      rebuildKeycaps();
+      setSwitchType(gameState.switchType, true);
+    }
+
+    function rebuildKeycaps() {
+      keycapItems.forEach(k => keycapGroup.remove(k.group));
+      keycapItems = [];
+
+      CHARACTERS.forEach((char, idx) => {
+        const row = Math.floor(idx / 4);
+        const col = idx % 4;
+        const x = (col - 1.5) * 1.08;
+        const z = (row - 0.5) * 1.08;
+
+        const g = new THREE.Group();
+        g.position.set(x, -0.25, z);
+
+        const unlocked = isUnlocked(char.id, 'keycap');
+
+        const rgbMat = new THREE.MeshBasicMaterial({
+          color: unlocked ? char.coreHex : 0xCBD5E1,
+          transparent: true,
+          opacity: 0.35
+        });
+        const rgbPlate = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.08, 0.92), rgbMat);
+        rgbPlate.position.y = -0.18;
+        g.add(rgbPlate);
+
+        const capMat = unlocked
+          ? new THREE.MeshPhysicalMaterial({ color: char.keyHex, roughness: 0.16, clearcoat: 1.0 })
+          : new THREE.MeshPhysicalMaterial({ color: 0xE2E8F0, roughness: 0.35, transparent: true, opacity: 0.72 });
+
+        const capMesh = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.42, 0.84), capMat);
+        capMesh.castShadow = true;
+        capMesh.userData = { keycapIndex: idx };
+        g.add(capMesh);
+
+        if (unlocked) {
+          const mini = createMiniCharacterMesh(char.id, 0.28);
+          mini.position.y = 0.44;
+          mini.traverse(o => { if (o.isMesh) o.userData = { keycapIndex: idx }; });
+          g.add(mini);
+        } else {
+          const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#E2E8F0'; ctx.fillRect(0, 0, 128, 128);
+          ctx.fillStyle = '#94A3B8'; ctx.font = 'bold 64px Jua, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('?', 64, 68);
+          const qTop = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }));
+          qTop.rotation.x = -Math.PI / 2;
+          qTop.position.y = 0.215;
+          qTop.userData = { keycapIndex: idx };
+          g.add(qTop);
+        }
+
+        keycapGroup.add(g);
+        keycapItems.push({
+          idx, char, group: g, capMesh, rgbMat, unlocked,
+          baseY: -0.25, yOffset: 0, yVel: 0, glowBoost: 0
+        });
+      });
+
+      applyKeycapViewMode();
+    }
+
+    function setSwitchType(type, silent = false) {
+      gameState.switchType = type;
+      if (!silent) saveState();
+      ['blue', 'red', 'brown', 'creamy'].forEach(t => {
+        document.getElementById(`sw-${t}`).className = t === type
+          ? 'btn-cute px-2.5 py-1.5 rounded-xl text-xs md:text-sm font-jua bg-sky-500 text-white'
+          : 'btn-cute px-2.5 py-1.5 rounded-xl text-xs md:text-sm font-jua bg-white/80 text-slate-600';
+      });
+      if (!silent) SoundFX.playSwitch(type, 3);
+    }
+
+    function toggleKeycapView() {
+      keycapSingleView = !keycapSingleView;
+      SoundFX.playSwitch(gameState.switchType, 2);
+      document.getElementById('btn-keycap-view').innerHTML = keycapSingleView
+        ? '<span>⌨️</span><span>8키 미니 키보드</span>'
+        : '<span>🔍</span><span>1키 빅 키캡 보기</span>';
+      applyKeycapViewMode();
+    }
+
+    function applyKeycapViewMode() {
+      const selId = gameState.selected.keycap;
+      keycapBoardBase.visible = !keycapSingleView;
+      keycapItems.forEach(k => {
+        if (keycapSingleView) {
+          const isSel = k.char.id === selId;
+          k.group.visible = isSel;
+          if (isSel) {
+            k.group.position.set(0, -0.1, 0);
+            k.group.scale.setScalar(1.95);
+          }
+        } else {
+          const row = Math.floor(k.idx / 4), col = k.idx % 4;
+          k.group.visible = true;
+          k.group.position.set((col - 1.5) * 1.08, -0.25, (row - 0.5) * 1.08);
+          k.group.scale.setScalar(1);
+        }
+      });
+    }
+
+    function pressKeycap(idx, screenX = null, screenY = null) {
+      const k = keycapItems[idx];
+      if (!k) return;
+
+      k.yOffset = -0.2;
+      k.yVel = 0;
+      k.glowBoost = 1.0;
+
+      keycapItems.forEach(other => {
+        if (other.idx !== idx) other.glowBoost = Math.max(other.glowBoost, 0.45);
+      });
+
+      SoundFX.playSwitch(gameState.switchType, idx);
+
+      const hitWords = { blue: '찰칵!', red: '도각!', brown: '탁!', creamy: '보글!' };
+      const fxX = screenX ?? (window.innerWidth / 2 + (Math.random() - 0.5) * 120);
+      const fxY = screenY ?? (window.innerHeight / 2 - 40);
+      spawnFloatingFX(fxX, fxY, k.unlocked ? hitWords[gameState.switchType] : '🔒 잠김');
+
+      if (!k.unlocked) {
+        showToast(`🔒 ${k.char.name} 키캡은 도감에서 해금하세요!`, 'info');
+      } else {
+        gameState.selected.keycap = k.char.id;
+        updateHUD();
+      }
+
+      if (rhythmActive) {
+        if (idx === rhythmTargetIdx) {
+          currentCombo++;
+          if (currentCombo > gameState.stats.maxCombo) gameState.stats.maxCombo = currentCombo;
+          if (currentCombo % 5 === 0) {
+            const bonus = 10 + Math.min(20, Math.floor(currentCombo / 5) * 2);
+            awardCoins(bonus);
+            SoundFX.playCoin();
+            showToast(`🎵 ${currentCombo} 콤보 달성! +${bonus} 🪙`, 'success');
+          }
+          pickNextRhythmKey();
+        } else {
+          currentCombo = 0;
+          showToast('앗! 빛나는 키를 눌러주세요 😅', 'error');
+        }
+        updateHUD();
+        saveState();
+      }
+    }
+
+    function toggleRhythmMode() {
+      if (keycapSingleView) toggleKeycapView();
+      rhythmActive = !rhythmActive;
+      currentCombo = 0;
+      const btn = document.getElementById('btn-rhythm-toggle');
+      const status = document.getElementById('keycap-rhythm-status');
+      if (rhythmActive) {
+        btn.innerHTML = '<span>⏹️</span><span>리듬 도전 중지</span>';
+        status.textContent = '🎵 리듬 도전 중!';
+        status.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-pink-500 text-white';
+        pickNextRhythmKey();
+      } else {
+        btn.innerHTML = '<span>🎵</span><span>리듬 콤보 도전</span>';
+        status.textContent = '자유 타건';
+        status.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500';
+        rhythmTargetIdx = -1;
+      }
+      updateHUD();
+    }
+
+    function pickNextRhythmKey() {
+      rhythmTargetIdx = Math.floor(Math.random() * 8);
+      rhythmTimer = Math.max(0.85, 2.0 - currentCombo * 0.03);
+    }
+
+    function onPhysicalKeyDown(e) {
+      if (activeTab === 'waxbu' && e.code === 'Space') {
+        e.preventDefault();
+        triggerWaxStopAction();
+        return;
+      }
+      if (activeTab !== 'keycap') return;
+      const map = { '1': 0, '2': 1, '3': 2, '4': 3, '5': 4, '6': 5, '7': 6, '8': 7, 'q': 0, 'w': 1, 'e': 2, 'r': 3, 'a': 4, 's': 5, 'd': 6, 'f': 7 };
+      const idx = map[e.key.toLowerCase()];
+      if (idx !== undefined) pressKeycap(idx);
+    }
+
+    function updateKeycapPhysics(dt) {
+      if (rhythmActive && rhythmTargetIdx >= 0) {
+        rhythmTimer -= dt;
+        if (rhythmTimer <= 0) {
+          currentCombo = 0;
+          pickNextRhythmKey();
+          updateHUD();
+        }
+      }
+
+      keycapItems.forEach(k => {
+        const spring = -k.yOffset * 240 - k.yVel * 18;
+        k.yVel += spring * dt;
+        k.yOffset += k.yVel * dt;
+        if (Math.abs(k.yOffset) < 0.001 && Math.abs(k.yVel) < 0.001) { k.yOffset = 0; k.yVel = 0; }
+        k.group.position.y = (keycapSingleView ? -0.1 : k.baseY) + k.yOffset;
+
+        if (rhythmActive && k.idx === rhythmTargetIdx) {
+          k.rgbMat.color.setHex(0xFFD166);
+          k.rgbMat.opacity = 0.95;
+        } else {
+          k.glowBoost = Math.max(0, k.glowBoost - dt * 2.5);
+          k.rgbMat.color.setHex(k.unlocked ? k.char.coreHex : 0xCBD5E1);
+          k.rgbMat.opacity = 0.28 + k.glowBoost * 0.68;
+        }
+      });
+    }
+
+    /* -----------------------------------------
+       8. Unified Pointer Handling & Main Loop
+       ----------------------------------------- */
+    function getPointerNDC(event) {
+      return new THREE.Vector2((event.clientX / window.innerWidth) * 2 - 1, -(event.clientY / window.innerHeight) * 2 + 1);
+    }
+
+    function onPointerDown(event) {
+      const hint = document.getElementById('hint-pill');
+      if (hint) hint.style.opacity = '0';
+      lastPointer.x = event.clientX;
+      lastPointer.y = event.clientY;
+      raycaster.setFromCamera(getPointerNDC(event), camera);
+
+      if (activeTab === 'malangi') {
+        const hits = raycaster.intersectObject(squishyMesh);
+        if (hits.length > 0) {
+          const hit = hits[0];
+          if (interactionMode === 'poke') {
+            SoundFX.playPoke();
+            const n = hit.face.normal.clone().normalize();
+            const inv = 1 / (2 * (grabRadius * 0.65) * (grabRadius * 0.65));
+            for (let i = 0; i < vertexCount; i++) {
+              const dx = currPos[i * 3] - hit.point.x, dy = currPos[i * 3 + 1] - hit.point.y, dz = currPos[i * 3 + 2] - hit.point.z;
+              const w = Math.exp(-(dx * dx + dy * dy + dz * dz) * inv);
+              if (w > 0.01) { vel[i * 3] -= n.x * 16 * w; vel[i * 3 + 1] -= n.y * 16 * w; vel[i * 3 + 2] -= n.z * 16 * w; }
+            }
+            addHealingProgress(event.clientX, event.clientY, 5, 8);
+            return;
+          }
+          isDraggingSquishy = true;
+          grabStartWorld.copy(hit.point);
+          dragCurrentWorld.copy(hit.point);
+          dragDelta.set(0, 0, 0);
+          const camDir = new THREE.Vector3();
+          camera.getWorldDirection(camDir);
+          dragPlane.setFromNormalAndCoplanarPoint(camDir.negate(), grabStartWorld);
+          const inv = 1 / (2 * grabRadius * grabRadius);
+          for (let i = 0; i < vertexCount; i++) {
+            const dx = restPos[i * 3] - hit.point.x, dy = restPos[i * 3 + 1] - hit.point.y, dz = restPos[i * 3 + 2] - hit.point.z;
+            grabWeights[i] = Math.exp(-(dx * dx + dy * dy + dz * dz) * inv);
+          }
+          SoundFX.startStretch();
+        } else {
+          isOrbiting = true;
+        }
+      } else if (activeTab === 'waxbu') {
+        if (!waxState.popped) {
+          const hits = raycaster.intersectObject(waxShellMesh);
+          if (hits.length > 0) {
+            triggerWaxStopAction(event.clientX, event.clientY);
+          } else {
+            isOrbiting = true;
+          }
+        } else {
+          isOrbiting = true;
+        }
+      } else if (activeTab === 'keycap') {
+        const hits = raycaster.intersectObjects(keycapGroup.children, true);
+        const found = hits.find(h => h.object.userData && h.object.userData.keycapIndex !== undefined);
+        if (found) {
+          pressKeycap(found.object.userData.keycapIndex, event.clientX, event.clientY);
+        } else {
+          isOrbiting = true;
+        }
+      }
+    }
+
+    function onPointerMove(event) {
+      if (isDraggingSquishy && activeTab === 'malangi') {
+        raycaster.setFromCamera(getPointerNDC(event), camera);
+        if (raycaster.ray.intersectPlane(dragPlane, dragCurrentWorld)) {
+          dragDelta.subVectors(dragCurrentWorld, grabStartWorld);
+          const len = dragDelta.length();
+          if (len > maxStretch) dragDelta.multiplyScalar(maxStretch / len);
+          SoundFX.updateStretch(dragDelta.length());
+
+          const now = performance.now();
+          if (len > 0.4 && now - lastStretchTrack > 360) {
+            lastStretchTrack = now;
+            addHealingProgress(event.clientX, event.clientY, 6, len * 18);
+          }
+        }
+      } else if (isOrbiting) {
+        const dx = event.clientX - lastPointer.x;
+        const dy = event.clientY - lastPointer.y;
+        orbit.targetTheta -= dx * 0.008;
+        orbit.targetPhi = Math.max(0.32, Math.min(Math.PI * 0.48, orbit.targetPhi - dy * 0.006));
+      }
+      lastPointer.x = event.clientX;
+      lastPointer.y = event.clientY;
+    }
+
+    function onPointerUp() {
+      if (isDraggingSquishy) {
+        isDraggingSquishy = false;
+        SoundFX.stopStretch(dragDelta.length() > 0.25);
+        dragDelta.set(0, 0, 0);
+      }
+      isOrbiting = false;
+    }
+
+    function onWheel(e) {
+      e.preventDefault();
+      orbit.targetRadius = Math.max(4.0, Math.min(9.0, orbit.targetRadius + e.deltaY * 0.003));
+    }
+
+    let lastTime = performance.now(), elapsedTotal = 0;
+    function animate() {
+      requestAnimationFrame(animate);
+      const now = performance.now();
+      const dt = Math.min((now - lastTime) / 1000, 0.025);
+      lastTime = now;
+      elapsedTotal += dt;
+
+      orbit.theta += (orbit.targetTheta - orbit.theta) * 0.12;
+      orbit.phi += (orbit.targetPhi - orbit.phi) * 0.12;
+      orbit.radius += (orbit.targetRadius - orbit.radius) * 0.12;
+      updateCameraPosition(false);
+
+      if (activeTab === 'malangi') updateMalangiPhysics(dt);
+      else if (activeTab === 'waxbu') updateWaxbuPhysics(dt, elapsedTotal);
+      else updateKeycapPhysics(dt);
+
+      renderer.render(scene, camera);
+    }
+
+    /* -----------------------------------------
+       9. Tab Switching & HUD Updates
+       ----------------------------------------- */
+    function switchMainTab(tab) {
+      activeTab = tab;
+      SoundFX.playPoke();
+
+      malangiGroup.visible = tab === 'malangi';
+      waxbuGroup.visible = tab === 'waxbu';
+      keycapGroup.visible = tab === 'keycap';
+      floorRing.visible = tab !== 'keycap';
+
+      document.body.className = `theme-${tab}`;
+
+      // Smooth camera angle preset for keycap board
+      if (tab === 'keycap') {
+        orbit.targetTheta = 0;
+        orbit.targetPhi = Math.PI * 0.27;
+        orbit.targetRadius = window.innerWidth < 640 ? 6.8 : 6.2;
+      } else {
+        orbit.targetPhi = Math.PI * 0.42;
+        orbit.targetRadius = 6.4;
+      }
+
+      ['malangi', 'waxbu', 'keycap'].forEach(t => {
+        const active = t === tab;
+        document.getElementById(`tab-btn-${t}`).className = active
+          ? 'btn-cute py-1.5 rounded-xl font-jua text-xs sm:text-sm bg-gradient-to-r from-pink-400 to-rose-400 text-white shadow-sm'
+          : 'btn-cute py-1.5 rounded-xl font-jua text-xs sm:text-sm text-slate-600 hover:bg-white/70';
+        document.getElementById(`gauge-${t}`).classList.toggle('hidden', !active);
+        document.getElementById(`controls-${t}`).classList.toggle('hidden', !active);
+      });
+
+      const hints = {
+        malangi: '캐릭터를 잡고 이리저리 쭉~ 늘려보세요!',
+        waxbu: '왕복 바늘이 노란 구간에 올 때 터치/STOP 버튼으로 멈추세요!',
+        keycap: '3D 키캡을 누르거나 키보드 1~8 / QWER·ASDF로 타건하세요!'
+      };
+      document.getElementById('hint-text').textContent = hints[tab];
+      document.getElementById('hint-pill').style.opacity = '1';
+
+      if (tab === 'waxbu') updateWaxStageUI();
+      updateHUD();
+    }
+
+    function updateHUD() {
+      document.getElementById('coin-display').textContent = gameState.coins.toLocaleString();
+      document.getElementById('candy-display').textContent = gameState.starCandy.toLocaleString();
+      document.getElementById('book-progress-pill').textContent = `${gameState.unlocked.length}/24`;
+      document.getElementById('sound-btn').textContent = SoundFX.muted ? '🔇' : '🔊';
+
+      document.getElementById('healing-bar').style.width = `${gameState.healing}%`;
+      document.getElementById('healing-text').textContent = `${gameState.healing}%`;
+
+      const cfg = WAX_STAGES[Math.min(waxState.stageIdx, WAX_STAGES.length - 1)];
+      document.getElementById('wax-stage-label').textContent = waxState.popped ? '💥 팝!' : cfg.label;
+      document.getElementById('wax-cursor').style.left = `${waxState.cursorPos}%`;
+      document.getElementById('wax-combo-badge').textContent = `${waxState.hits}/${WAX_STAGES.length}단계`;
+      const inZone = !waxState.popped && waxState.cursorPos >= cfg.zoneStart && waxState.cursorPos <= (cfg.zoneStart + cfg.zoneWidth);
+      document.getElementById('perfect-badge').classList.toggle('hidden', !inZone);
+
+      document.getElementById('keycap-combo-text').textContent = `${currentCombo} COMBO (최고 ${gameState.stats.maxCombo})`;
+
+      const selCharId = gameState.selected[activeTab];
+      const char = CHARACTERS.find(c => c.id === selCharId) || CHARACTERS[0];
+      document.getElementById('hud-emoji').textContent = char.emoji;
+      document.getElementById('hud-title').textContent = char.name;
+      document.getElementById('hud-subtitle').textContent = `3D ${TYPE_LABELS[activeTab]}`;
+    }
+
+    function setInteractionMode(mode) {
+      interactionMode = mode;
+      SoundFX.playPoke();
+      document.getElementById('mode-stretch').className = mode === 'stretch'
+        ? 'btn-cute glass-pill rounded-2xl py-2.5 md:py-3 px-2 flex items-center justify-center gap-1.5 font-jua text-xs sm:text-sm md:text-base bg-gradient-to-r from-pink-400 to-rose-400 text-white shadow-md'
+        : 'btn-cute glass-pill rounded-2xl py-2.5 md:py-3 px-2 flex items-center justify-center gap-1.5 font-jua text-xs sm:text-sm md:text-base text-slate-700 shadow-md';
+      document.getElementById('mode-poke').className = mode === 'poke'
+        ? 'btn-cute glass-pill rounded-2xl py-2.5 md:py-3 px-2 flex items-center justify-center gap-1.5 font-jua text-xs sm:text-sm md:text-base bg-gradient-to-r from-amber-400 to-orange-400 text-white shadow-md'
+        : 'btn-cute glass-pill rounded-2xl py-2.5 md:py-3 px-2 flex items-center justify-center gap-1.5 font-jua text-xs sm:text-sm md:text-base text-slate-700 shadow-md';
+    }
+
+    function toggleSound() {
+      SoundFX.muted = !SoundFX.muted;
+      gameState.muted = SoundFX.muted;
+      updateHUD();
+      saveState();
+      if (!SoundFX.muted) SoundFX.playPoke();
+    }
+
+    function spawnFloatingFX(x, y, text) {
+      const el = document.createElement('div');
+      el.className = 'floating-fx font-jua text-lg text-pink-500 drop-shadow';
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      el.textContent = text;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 800);
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toast-box');
+      const el = document.createElement('div');
+      const bg = type === 'success' ? 'bg-emerald-500' : type === 'error' ? 'bg-rose-500' : 'bg-purple-500';
+      el.className = `${bg} text-white font-jua text-xs sm:text-sm px-4 py-2 rounded-full shadow-lg animate-pop`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s'; setTimeout(() => el.remove(), 250); }, 2100);
+    }
+
+    /* -----------------------------------------
+       10. Challenging 도감, 미션 & 캡슐 뽑기 Modal
+       ----------------------------------------- */
+    function openBookModal(tab = 'all') {
+      SoundFX.playPoke();
+      switchBookTab(tab);
+      const modal = document.getElementById('book-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeBookModal() {
+      SoundFX.playPoke();
+      const modal = document.getElementById('book-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function switchBookTab(tab) {
+      activeBookTab = tab;
+      ['all', 'malangi', 'waxbu', 'keycap', 'missions', 'gacha'].forEach(t => {
+        document.getElementById(`btab-${t}`).className = t === tab
+          ? 'py-1.5 rounded-xl font-jua text-xs bg-white text-pink-600 shadow-sm'
+          : 'py-1.5 rounded-xl font-jua text-xs text-slate-500';
+      });
+      renderBookModalBody();
+    }
+
+    function renderBookModalBody() {
+      const body = document.getElementById('book-body');
+      const pct = Math.round((gameState.unlocked.length / 24) * 100);
+      document.getElementById('modal-stats-sub').textContent = `수집률 ${gameState.unlocked.length}/24 (${pct}%) · 🪙 ${gameState.coins} · 🍬 ${gameState.starCandy}`;
+
+      if (activeBookTab === 'missions') {
+        body.innerHTML = `<div class="space-y-2.5">${MISSIONS.map(m => {
+          const cur = Math.min(m.target, gameState.stats[m.statKey] || 0);
+          const done = cur >= m.target;
+          const claimed = gameState.claimedMissions.includes(m.id);
+          const barPct = Math.round((cur / m.target) * 100);
+          return `
+            <div class="rounded-2xl border-2 ${done ? 'border-emerald-300 bg-emerald-50/60' : 'border-slate-200 bg-white'} p-3">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <div class="font-jua text-sm text-slate-800">🏆 ${m.title}</div>
+                  <div class="text-xs text-slate-500">${m.desc}</div>
+                  <div class="text-[11px] font-bold text-purple-600 mt-0.5">🔓 ${m.unlocksChar}</div>
+                </div>
+                <button onclick="claimMission('${m.id}')" ${(!done || claimed) ? 'disabled' : ''}
+                  class="btn-cute shrink-0 px-3 py-1.5 rounded-xl font-jua text-xs ${
+                    claimed ? 'bg-slate-200 text-slate-500' : done ? 'bg-emerald-500 text-white shadow' : 'bg-slate-100 text-slate-400'
+                  }">
+                  ${claimed ? '완료됨' : done ? `보상 받기` : `${cur}/${m.target}`}
+                </button>
+              </div>
+              <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden mt-2">
+                <div class="h-full bg-gradient-to-r from-pink-400 to-emerald-400" style="width:${barPct}%"></div>
+              </div>
+              <div class="text-[10px] text-slate-500 mt-1">보상: +${m.rewardCoin} 🪙, +${m.rewardCandy} 🍬</div>
+            </div>`;
+        }).join('')}</div>`;
+        return;
+      }
+
+      if (activeBookTab === 'gacha') {
+        body.innerHTML = `
+          <div class="rounded-3xl bg-gradient-to-b from-purple-50 to-pink-50 border-2 border-pink-200 p-4 text-center">
+            <div class="text-4xl mb-1">🎁</div>
+            <h3 class="font-jua text-xl text-purple-700">도전 캡슐 뽑기</h3>
+            <p class="text-xs text-slate-500 mt-0.5">중복 획득 시 🍬 별사탕으로 변환되어 원하는 아이템을 제작할 수 있어요!</p>
+
+            <div class="grid grid-cols-4 gap-1 my-3">
+              ${[['all','통합'], ['malangi','말랑이'], ['waxbu','왁뿌볼'], ['keycap','키캡']].map(([k, lbl]) => `
+                <button onclick="gachaCategory='${k}'; renderBookModalBody();"
+                  class="py-1.5 rounded-xl font-jua text-xs border ${gachaCategory === k ? 'bg-purple-500 text-white border-purple-500' : 'bg-white text-slate-600 border-slate-200'}">
+                  ${lbl}
+                </button>
+              `).join('')}
+            </div>
+
+            <div class="flex flex-wrap justify-center gap-1 text-[10px] font-bold mb-3">
+              <span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">일반 52%</span>
+              <span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-700">희귀 30%</span>
+              <span class="px-2 py-0.5 rounded-full bg-purple-100 text-purple-700">에픽 14%</span>
+              <span class="px-2 py-0.5 rounded-full bg-amber-200 text-amber-900">전설 4%</span>
+            </div>
+
+            <div class="text-[11px] font-bold text-pink-600 mb-3">🍀 행운 게이지: ${gameState.gachaPity}/10 (10회 시 에픽 이상 확정!)</div>
+
+            <button onclick="rollGacha()"
+              class="btn-cute w-full py-3 rounded-2xl bg-gradient-to-r from-purple-500 to-pink-500 text-white font-jua text-lg shadow-md">
+              ✨ 캡슐 뽑기 (200 🪙)
+            </button>
+          </div>`;
+        return;
+      }
+
+      // Collection Grid (all / malangi / waxbu / keycap)
+      const typesToShow = activeBookTab === 'all' ? TYPES : [activeBookTab];
+      let html = '<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">';
+      typesToShow.forEach(type => {
+        CHARACTERS.forEach(char => {
+          const unlocked = isUnlocked(char.id, type);
+          const selected = gameState.selected[type] === char.id;
+          const rInfo = RARITY[char.rarity];
+          const missionOk = isMissionComplete(char.missionId);
+          const missionObj = MISSIONS.find(m => m.id === char.missionId);
+
+          html += `
+            <div class="rounded-2xl border-2 p-2.5 flex flex-col items-center text-center ${unlocked ? (selected ? 'border-pink-400 bg-pink-50/70' : `${rInfo.border} bg-white`) : 'border-slate-200 bg-slate-50'}">
+              <div class="w-full flex items-center justify-between text-[9px] font-bold mb-1">
+                <span class="px-1.5 py-0.5 rounded-full ${rInfo.color}">${rInfo.label}</span>
+                <span class="text-slate-400">${TYPE_LABELS[type]}</span>
+              </div>
+              <div class="text-3xl my-1 ${unlocked ? '' : 'grayscale opacity-30'}">${unlocked ? char.emoji : '❓'}</div>
+              <div class="font-jua text-sm text-slate-800">${unlocked ? char.name : '???'}</div>
+              ${unlocked ? `
+                <button onclick="selectCollectible('${char.id}','${type}')"
+                  class="btn-cute mt-1.5 w-full py-1 rounded-xl font-jua text-xs ${selected ? 'bg-pink-500 text-white' : 'bg-emerald-100 text-emerald-700'}">
+                  ${selected ? '선택됨' : '놀기'}
+                </button>
+              ` : (!missionOk ? `
+                <div class="mt-1.5 text-[10px] text-rose-500 font-bold leading-tight">🔒 ${missionObj.title} 필요</div>
+              ` : `
+                <button onclick="craftCollectible('${char.id}','${type}')"
+                  class="btn-cute mt-1.5 w-full py-1 rounded-xl font-jua text-[11px] bg-purple-100 text-purple-700 hover:bg-purple-200">
+                  🍬 ${rInfo.craftCost} 제작
+                </button>
+              `)}
+            </div>`;
+        });
+      });
+      html += '</div>';
+      body.innerHTML = html;
+    }
+
+    function selectCollectible(charId, type) {
+      if (type === 'malangi') applyMalangiChar(charId);
+      else if (type === 'waxbu') applyWaxbuChar(charId);
+      else { gameState.selected.keycap = charId; applyKeycapViewMode(); }
+      switchMainTab(type);
+      closeBookModal();
+    }
+
+    function craftCollectible(charId, type) {
+      const char = CHARACTERS.find(c => c.id === charId);
+      const cost = RARITY[char.rarity].craftCost;
+      if (!isMissionComplete(char.missionId)) {
+        showToast('먼저 도전 미션을 완료해주세요!', 'error');
+        return;
+      }
+      if (gameState.starCandy < cost) {
+        showToast(`별사탕이 부족해요! (${cost} 🍬 필요)`, 'error');
+        return;
+      }
+      gameState.starCandy -= cost;
+      gameState.unlocked.push(`${charId}_${type}`);
+      if (type === 'keycap') rebuildKeycaps();
+      SoundFX.playFanfare();
+      saveState();
+      updateHUD();
+      renderBookModalBody();
+      showToast(`🎉 ${char.name} ${TYPE_LABELS[type]} 제작 완료!`, 'success');
+    }
+
+    function claimMission(missionId) {
+      if (gameState.claimedMissions.includes(missionId)) return;
+      const m = MISSIONS.find(x => x.id === missionId);
+      if (!m || (gameState.stats[m.statKey] || 0) < m.target) return;
+      gameState.claimedMissions.push(missionId);
+      gameState.starCandy += m.rewardCandy;
+      awardCoins(m.rewardCoin);
+      SoundFX.playFanfare();
+      renderBookModalBody();
+      showToast(`🏆 미션 완료! +${m.rewardCoin}🪙 +${m.rewardCandy}🍬`, 'success');
+    }
+
+    function rollGacha() {
+      const COST = 200;
+      if (gameState.coins < COST) {
+        showToast('코인이 부족해요! (200 🪙 필요)', 'error');
+        return;
+      }
+      gameState.coins -= COST;
+      gameState.gachaPity++;
+
+      // Determine rarity
+      let rarity = 'common';
+      if (gameState.gachaPity >= 10) {
+        gameState.gachaPity = 0;
+        rarity = Math.random() < 0.25 ? 'legendary' : 'epic';
+      } else {
+        const r = Math.random();
+        if (r < 0.04) rarity = 'legendary';
+        else if (r < 0.18) rarity = 'epic';
+        else if (r < 0.48) rarity = 'rare';
+      }
+
+      const charPool = CHARACTERS.filter(c => c.rarity === rarity);
+      const wonChar = charPool[Math.floor(Math.random() * charPool.length)];
+      const wonType = gachaCategory === 'all' ? TYPES[Math.floor(Math.random() * TYPES.length)] : gachaCategory;
+      const key = `${wonChar.id}_${wonType}`;
+
+      if (gameState.unlocked.includes(key)) {
+        const candy = RARITY[rarity].dupCandy;
+        gameState.starCandy += candy;
+        SoundFX.playCoin();
+        showToast(`중복! [${wonChar.name} ${TYPE_LABELS[wonType]}] → +${candy} 🍬`, 'info');
+      } else {
+        gameState.unlocked.push(key);
+        if (wonType === 'keycap') rebuildKeycaps();
+        SoundFX.playFanfare();
+        showToast(`🎉 NEW! [${wonChar.name} ${TYPE_LABELS[wonType]}] 획득!`, 'success');
+      }
+
+      saveState();
+      updateHUD();
+      renderBookModalBody();
+    }
+
+    function openResetModal() {
+      document.getElementById('reset-modal').classList.remove('hidden');
+      document.getElementById('reset-modal').classList.add('flex');
+    }
+    function closeResetModal() {
+      document.getElementById('reset-modal').classList.add('hidden');
+      document.getElementById('reset-modal').classList.remove('flex');
+    }
+    async function confirmResetData() {
+      gameState = getDefaultGameState();
+      applyLoadedState(gameState);
+      if (db && currentUser) {
+        const saveRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'playgroundState', 'main');
+        await setDoc(saveRef, { ...gameState, updatedAt: Date.now() });
+      }
+      closeResetModal();
+      closeBookModal();
+      showToast('🔄 모든 진행 상황이 초기화되었습니다.', 'info');
+    }
+
+    // Expose interactive functions to inline HTML event handlers
+    Object.assign(window, {
+      openBookModal, closeBookModal, switchBookTab, renderBookModalBody,
+      switchMainTab, setMaterialType, updateSoftness, setInteractionMode, triggerJiggle,
+      setWaxFilling, toggleWaxCrispiness, triggerWaxStopAction, spawnFreshWaxbu,
+      setSwitchType, toggleRhythmMode, toggleKeycapView,
+      selectCollectible, craftCollectible, claimMission, rollGacha,
+      toggleSound, manualSaveGame, openResetModal, closeResetModal, confirmResetData
+    });
+
+    /* -----------------------------------------
+       11. Boot App
+       ----------------------------------------- */
+    window.onload = async function () {
+      updateHUD();
+      initThree();
+      animate();
+      await initCloudStorage();
+    };
+  </script>
+</body>
+</html>
